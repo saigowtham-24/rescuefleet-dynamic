@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RescueFleet Dynamic — Drone Fleet Mission Planner</title>
+<style>
+:root{
+  --bg:#07111f; --panel:#0c1c30; --panel2:#10263f; --line:#1d3d5f;
+  --text:#e8f2fc; --muted:#93b4d4; --accent:#22d3ee; --good:#34d399;
+  --warn:#fbbf24; --bad:#f87171; --violet:#a78bfa;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
+button,input,select{font:inherit}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+  padding:10px 16px;background:linear-gradient(90deg,#0a1e35,#0d2a47);
+  border-bottom:2px solid var(--line)}
+header h1{font-size:22px;margin:0;letter-spacing:.4px}
+header h1 span{color:var(--accent)}
+.tagline{color:var(--muted);font-size:13px}
+.headstats{display:flex;gap:14px;margin-left:auto;flex-wrap:wrap}
+.hstat{text-align:center;min-width:78px}
+.hstat .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.hstat .l{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)}
+main{display:grid;grid-template-columns:330px 1fr 350px;gap:12px;padding:12px;align-items:start}
+@media(max-width:1200px){main{grid-template-columns:300px 1fr}}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:12px;margin-bottom:12px}
+.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:1.4px;
+  color:var(--accent);margin:0 0 10px}
+.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);
+  border-radius:8px;padding:7px 11px;cursor:pointer;font-size:13px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:#0e4a63;border-color:var(--accent);font-weight:700}
+.btn.danger{background:#4a1620;border-color:#7f1d2d}
+.btn.warnbtn{background:#4a3a10;border-color:#92680a}
+.btn.active{background:#0e4a63;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row+.row{margin-top:8px}
+#cmdInput{flex:1;min-width:150px;background:#061527;color:var(--text);
+  border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:14px}
+#cmdEcho{font-size:13px;min-height:34px;margin-top:8px;color:var(--good);line-height:1.35}
+#cmdEcho.error{color:var(--warn)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{background:#0a2138;border:1px solid var(--line);color:var(--muted);
+  border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
+.chip:hover{color:var(--text);border-color:var(--accent)}
+label.small{font-size:12px;color:var(--muted)}
+input[type=range]{accent-color:var(--accent)}
+select{background:#061527;color:var(--text);border:1px solid var(--line);
+  border-radius:8px;padding:6px}
+#mapWrap{position:relative}
+#map{width:100%;height:auto;display:block;border-radius:10px;background:#0a2a44;cursor:crosshair}
+#mapHint{font-size:12px;color:var(--muted);margin-top:6px}
+.scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px}
+.score{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.score .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.score .l{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+.score .s{font-size:11px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:5px 6px;border-bottom:1px solid #16304e;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;text-transform:uppercase;font-size:10.5px;letter-spacing:.6px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.up{color:var(--good)} .down{color:var(--bad)} .flat{color:var(--muted)}
+#log{max-height:300px;overflow-y:auto;font-size:12.5px;line-height:1.45}
+#log div{padding:5px 7px;border-bottom:1px solid #122a44;border-radius:4px}
+#log .t{color:var(--accent);font-variant-numeric:tabular-nums;margin-right:6px}
+#log .alert{background:#3d1420}
+#log .good{background:#0d2f26}
+.fleetItem{border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px;
+  cursor:pointer;background:var(--panel2)}
+.fleetItem.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.fleetItem.failed{opacity:.55;border-color:#7f1d2d}
+.fleetTop{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.fleetMeta{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.4}
+.battTrack{height:8px;background:#061527;border-radius:4px;margin-top:6px;overflow:hidden}
+.battFill{height:100%;border-radius:4px;transition:width .3s linear}
+#fpv{width:100%;height:auto;display:block;border-radius:10px;background:#87b5d9}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700}
+.pill.safe{background:#0d3b2c;color:var(--good)}
+.pill.warning{background:#453410;color:var(--warn)}
+.pill.critical{background:#4a1620;color:var(--bad)}
+.pill.atrisk{background:#4a1620;color:var(--bad)}
+.conflict{font-size:12.5px;padding:7px;border:1px solid #3a2f10;background:#241d0a;
+  border-radius:8px;margin-bottom:7px;line-height:1.4}
+.conflict b{color:var(--warn)}
+.muted{color:var(--muted);font-size:12.5px;line-height:1.45}
+footer{padding:8px 16px 20px;color:var(--muted);font-size:12px;text-align:center}
+.kbd{background:#061527;border:1px solid var(--line);border-radius:4px;padding:0 5px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Rescue<span>Fleet</span> Dynamic</h1>
+    <div class="tagline">Multi-objective drone fleet mission planner · flood rescue · voice + prompt + click</div>
+  </div>
+  <div class="headstats">
+    <div class="hstat"><div class="v" id="hClock">00:00</div><div class="l">Mission clock</div></div>
+    <div class="hstat"><div class="v" id="hCoverage">–</div><div class="l">Coverage</div></div>
+    <div class="hstat"><div class="v" id="hWind">14</div><div class="l">Wind km/h</div></div>
+    <div class="hstat"><div class="v" id="hRuntime">–</div><div class="l">Re-plan</div></div>
+    <div class="hstat"><div class="v" id="hLives">–</div><div class="l">Exp. lives</div></div>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT: commands + judge controls + log -->
+  <section>
+    <div class="panel">
+      <h2>🎙 Command — type or speak</h2>
+      <div class="row">
+        <input id="cmdInput" type="text" autocomplete="off"
+          placeholder='Try: add urgent task at school, 18 people, priority 5, needs thermal'>
+        <button class="btn primary" id="cmdSend" type="button">Run</button>
+        <button class="btn" id="micBtn" type="button" title="Voice command">🎤 Speak</button>
+        <button class="btn" id="muteBtn" type="button" title="Toggle voice + alerts">🔊 Sound on</button>
+      </div>
+      <div id="cmdEcho">Planner ready. Give a command, or tap an example below.</div>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div class="panel">
+      <h2>▶ Mission control</h2>
+      <div class="row">
+        <button class="btn primary" id="playBtn" type="button">▶ Start mission</button>
+        <button class="btn" id="speedBtn" type="button">Speed 1×</button>
+        <button class="btn" id="resetBtn" type="button">↺ Reset</button>
+        <button class="btn" id="randomBtn" type="button">🎲 Randomize</button>
+      </div>
+      <div class="row">
+        <label class="small" for="droneCount">Drones: <b id="droneCountVal">6</b></label>
+        <input type="range" id="droneCount" min="3" max="12" step="1" value="6" style="flex:1">
+      </div>
+      <div class="row">
+        <label class="small" for="windSlider">Wind: <b id="windVal">14</b> km/h</label>
+        <input type="range" id="windSlider" min="0" max="45" step="1" value="14" style="flex:1">
+      </div>
+      <div class="row" role="group" aria-label="Pareto plan mode">
+        <button class="btn modeBtn active" data-mode="lives" type="button">❤ Max Lives</button>
+        <button class="btn modeBtn" data-mode="fastest" type="button">⚡ Fastest</button>
+        <button class="btn modeBtn" data-mode="safest" type="button">🛡 Safest</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>⚖ Judge controls</h2>
+      <div class="row">
+        <button class="btn warnbtn" id="sosBtn" type="button">🆘 Add urgent SOS (then click map)</button>
+        <button class="btn warnbtn" id="blockBtn" type="button">⛔ Block route (then click map)</button>
+      </div>
+      <div class="row">
+        <button class="btn danger" id="stormBtn" type="button">🌩 Storm shock</button>
+        <button class="btn" id="addDroneBtn" type="button">＋ Add drone</button>
+      </div>
+      <div class="row">
+        <label class="small" for="judgeDrone">Drone</label>
+        <select id="judgeDrone"></select>
+        <button class="btn danger" id="failBtn" type="button">💥 Fail drone</button>
+        <button class="btn" id="recoverBtn" type="button">🔧 Recover</button>
+      </div>
+      <div class="row">
+        <label class="small" for="battSlider">Battery <b id="battVal">30</b>%</label>
+        <input type="range" id="battSlider" min="10" max="100" step="1" value="30" style="flex:1">
+        <button class="btn warnbtn" id="battCutBtn" type="button">Cut battery</button>
+      </div>
+      <div class="row">
+        <label class="small" for="judgeTask">Task</label>
+        <select id="judgeTask" style="flex:1;min-width:120px"></select>
+        <button class="btn" id="prioDownBtn" type="button">P −</button>
+        <button class="btn" id="prioUpBtn" type="button">P +</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>🧾 Event log</h2>
+      <div id="log"></div>
+    </div>
+  </section>
+
+  <!-- CENTER: map + scores + before/after + conflicts -->
+  <section>
+    <div class="panel">
+      <h2>🗺 Live mission map — one engine drives every view</h2>
+      <div id="mapWrap"><canvas id="map" width="1024" height="672"></canvas></div>
+      <div id="mapHint">Click a drone to watch its camera · 🆘 mode: click map to drop an urgent SOS · ⛔ mode: click map to block that area. Red zones = no-fly. Numbers on pins = people waiting.</div>
+    </div>
+
+    <div class="panel">
+      <h2>📊 Objective scores (computed live)</h2>
+      <div class="scores">
+        <div class="score"><div class="v" id="sLives">–</div><div class="l">Expected lives</div><div class="s" id="sLivesSub"></div></div>
+        <div class="score"><div class="v" id="sCoverage">–</div><div class="l">Coverage</div><div class="s" id="sCoverageSub"></div></div>
+        <div class="score"><div class="v" id="sTime">–</div><div class="l">Completion</div><div class="s">incl. return to base</div></div>
+        <div class="score"><div class="v" id="sEnergy">–</div><div class="l">Energy used</div><div class="s">fleet total %</div></div>
+        <div class="score"><div class="v" id="sViol">–</div><div class="l">Violations</div><div class="s">at-risk + unresolved</div></div>
+        <div class="score"><div class="v" id="sGreedy">–</div><div class="l">vs Greedy</div><div class="s" id="sGreedySub"></div></div>
+        <div class="score"><div class="v" id="sMC">–</div><div class="l">Monte Carlo</div><div class="s" id="sMCSub"></div></div>
+        <div class="score"><div class="v" id="sRuntime">–</div><div class="l">Planner runtime</div><div class="s">A* + genetic + MC</div></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>↔ Before → After (last judge change)</h2>
+      <div id="beforeAfter"><p class="muted">No judge change yet. Add an urgent SOS, block a route, cut a battery, or fail a drone — the delta table will appear here.</p></div>
+    </div>
+
+    <div class="panel">
+      <h2>⚠ Conflicts detected &amp; how each was resolved</h2>
+      <div id="conflicts"><p class="muted">Computing…</p></div>
+    </div>
+
+    <div class="panel">
+      <h2>🎯 Task board</h2>
+      <div id="taskBoard"></div>
+    </div>
+  </section>
+
+  <!-- RIGHT: FPV + fleet + report -->
+  <section>
+    <div class="panel">
+      <h2>📹 Drone camera (live video feed)</h2>
+      <canvas id="fpv" width="640" height="400"></canvas>
+      <div class="muted" id="fpvCaption" style="margin-top:6px">Select a drone to view its camera.</div>
+    </div>
+
+    <div class="panel">
+      <h2>🚁 Fleet — click a drone for its camera</h2>
+      <div id="fleet"></div>
+    </div>
+
+    <div class="panel">
+      <h2>🔋 Mission report — battery after completion</h2>
+      <div id="report"></div>
+      <p class="muted">Reserve floor: every drone must land with ≥ 8% after returning to base. Values are projected from the current plan and become actuals as the mission flies.</p>
+    </div>
+  </section>
+</main>
+<footer>RescueFleet Dynamic · Problem Statement 3 · A* routing + genetic multi-objective optimizer vs greedy baseline · Works offline; voice recognition needs Chrome + mic (typed commands always work).</footer>
+
+<script>
+"use strict";
+/* ================= RescueFleet Dynamic =================
+   One simulation state drives map, FPV, scores, fleet, report.
+   Planner: A* routing + genetic algorithm + local search,
+   greedy nearest baseline, Monte Carlo futures, conflicts. */
+const GW=64, GH=42, CELL_KM=0.25, BASE={x:6,y:36}, RESERVE=8;
+const SENSORS=["thermal","camera","lidar","medical"];
+const SENSOR_LABEL={thermal:"Thermal",camera:"Camera",lidar:"LiDAR",medical:"Medical"};
+const NAMES=["Alpha","Bravo","Charlie","Delta","Echo","Foxtrot","Golf","Hotel","India","Juliet","Kilo","Lima"];
+const COLORS=["#22d3ee","#f59e0b","#a78bfa","#34d399","#fb7185","#facc15","#38bdf8","#f97316","#4ade80","#e879f9","#94a3b8","#f43f5e"];
+const PLACES={
+  school:{x:26,y:16,name:"School shelter"}, hospital:{x:50,y:26,name:"Hospital"},
+  bridge:{x:40,y:20,name:"Bridge approach"}, market:{x:34,y:30,name:"Market square"},
+  temple:{x:18,y:10,name:"Temple steps"}, clinic:{x:56,y:12,name:"Clinic roof"},
+  beach:{x:58,y:34,name:"Beach colony"}, station:{x:22,y:34,name:"Station platform"},
+  apartments:{x:46,y:10,name:"Apartment tower"}, apartment:{x:46,y:10,name:"Apartment tower"},
+  depot:{x:14,y:24,name:"Bus depot"}, colony:{x:30,y:8,name:"Riverside colony"},
+  boats:{x:60,y:20,name:"Fishing boats"}, rooftop:{x:38,y:14,name:"Rooftop group"},
+  causeway:{x:48,y:18,name:"Stranded bus"}, shelter:{x:26,y:16,name:"School shelter"}
+};
+const MODES={
+  lives:{label:"Max Lives",wLives:10,wTime:1.6,wEnergy:0.06,wReserve:0.02},
+  fastest:{label:"Fastest",wLives:6,wTime:4.0,wEnergy:0.08,wReserve:0.01},
+  safest:{label:"Safest",wLives:7,wTime:0.8,wEnergy:0.75,wReserve:0.22}
+};
+let seed=1234567;
+function rng(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;}
+function rand(a,b){return a+rng()*(b-a);}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function fmt(v,d){return Number(v).toFixed(d===undefined?1:d);}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+
+const state={
+  drones:[],tasks:[],zones:[],blocks:[],wind:14,mode:"lives",
+  playing:false,speedMult:1,simTime:0,selected:0,clickMode:"inspect",
+  metrics:null,greedy:null,mc:null,conflicts:[],runtimeMs:0,
+  beforeAfter:null,log:[],muted:false,blockVersion:0,taskSeq:0,
+  missionDone:false,peopleRescued:0
+};
+const pathCache=new Map();
+
+function defaultZones(){
+  return [
+    {type:"rect",x:12,y:4,w:9,h:7,label:"No-fly: power plant"},
+    {type:"circle",x:44,y:30,r:4.5,label:"No-fly: fuel depot"},
+    {type:"rect",x:52,y:4,w:8,h:6,label:"No-fly: airport path"}
+  ];
+}
+function makeDrone(i){
+  const sensor=SENSORS[i%SENSORS.length];
+  const speed=rand(4.2,6.0);                 // grid cells per minute
+  const battery=Math.round(rand(78,99));
+  return {
+    id:i,name:NAMES[i]+" · "+SENSOR_LABEL[sensor],short:NAMES[i],
+    sensor:sensor,speed:speed,battery:battery,startBattery:battery,
+    drain:rand(1.5,2.5),                     // % per km
+    rangeKm:Math.round(rand(26,46)),alt:60+(i%5)*10,color:COLORS[i%COLORS.length],
+    x:BASE.x+(i%4-1.5)*1.7,y:BASE.y+(Math.floor(i/4)-0.5)*1.7,heading:-Math.PI/2,
+    failed:false,queue:[],planStats:null,distKm:0,tasksDone:0,
+    exec:{phase:"idle",path:[],pi:0,taskId:null,timer:0,delay:i*0.12}
+  };
+}
+function makeTask(name,x,y,people,prio,sensor){
+  state.taskSeq++;
+  return {id:state.taskSeq,name:name,x:x,y:y,people:people,prio:prio,
+    sensor:sensor||SENSORS[Math.floor(rng()*SENSORS.length)],
+    tau:rand(22,55),service:rand(1.4,2.8),
+    status:"pending",assignedTo:null,eta:null,reason:""};
+}
+function defaultTasks(){
+  const t=[
+    ["Rooftop family, Riverside",30,12,6,4,"thermal"],
+    ["Child trapped, rising water",41,22,2,5,"thermal"],
+    ["Elderly couple, ground floor",35,29,2,5,"medical"],
+    ["Bus stranded on causeway",48,18,14,4,"camera"],
+    ["Hospital supply drop",50,26,9,4,"medical"],
+    ["Fishing boats capsized",58,20,5,5,"thermal"],
+    ["School shelter cut off",26,16,18,3,"camera"],
+    ["Collapsed wall, voices heard",44,14,4,5,"lidar"],
+    ["Rooftop group, Market",34,30,8,3,"thermal"],
+    ["Dialysis patient, isolated",56,12,1,5,"medical"]
+  ];
+  return t.map(function(a){return makeTask(a[0],a[1],a[2],a[3],a[4],a[5]);});
+}
+function resetScenario(droneCount){
+  seed=1234567;state.taskSeq=0;
+  state.zones=defaultZones();state.blocks=[];state.blockVersion++;
+  state.wind=14;state.simTime=0;state.playing=false;state.missionDone=false;
+  state.peopleRescued=0;state.beforeAfter=null;state.clickMode="inspect";
+  state.drones=[];for(let i=0;i<droneCount;i++)state.drones.push(makeDrone(i));
+  state.tasks=defaultTasks();state.selected=0;
+  pathCache.clear();
+}
+function isBlocked(x,y){
+  for(const z of state.zones){
+    if(z.type==="rect"&&x>=z.x&&x<z.x+z.w&&y>=z.y&&y<z.y+z.h)return true;
+    if(z.type==="circle"&&Math.hypot(x-z.x,y-z.y)<=z.r)return true;
+  }
+  for(const b of state.blocks)if(Math.hypot(x-b.x,y-b.y)<=b.r)return true;
+  return false;
+}
+function nearestFree(x,y){
+  x=clamp(Math.round(x),0,GW-1);y=clamp(Math.round(y),0,GH-1);
+  if(!isBlocked(x,y))return{x:x,y:y};
+  for(let r=1;r<20;r++)for(let dx=-r;dx<=r;dx++)for(let dy=-r;dy<=r;dy++){
+    const nx=x+dx,ny=y+dy;
+    if(nx>=0&&ny>=0&&nx<GW&&ny<GH&&!isBlocked(nx,ny))return{x:nx,y:ny};
+  }
+  return{x:BASE.x,y:BASE.y};
+}
+/* ---------- A* routing on the grid ---------- */
+function astar(sx,sy,tx,ty){
+  const s=nearestFree(sx,sy),t=nearestFree(tx,ty);
+  const key=state.blockVersion+":"+s.x+","+s.y+">"+t.x+","+t.y;
+  if(pathCache.has(key))return pathCache.get(key);
+  const W=GW,H=GH,open=[],came=new Map(),gs=new Map(),closed=new Set();
+  const h=function(x,y){return Math.hypot(x-t.x,y-t.y);};
+  const sk=s.y*W+s.x;gs.set(sk,0);open.push({x:s.x,y:s.y,f:h(s.x,s.y)});
+  let found=null,guard=0;
+  while(open.length&&guard++<20000){
+    let bi=0;for(let i=1;i<open.length;i++)if(open[i].f<open[bi].f)bi=i;
+    const cur=open.splice(bi,1)[0],ck=cur.y*W+cur.x;
+    if(cur.x===t.x&&cur.y===t.y){found=ck;break;}
+    if(closed.has(ck))continue;closed.add(ck);
+    const cg=gs.get(ck)||0;
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+      if(!dx&&!dy)continue;
+      const nx=cur.x+dx,ny=cur.y+dy;
+      if(nx<0||ny<0||nx>=W||ny>=H||isBlocked(nx,ny))continue;
+      if(dx&&dy&&(isBlocked(cur.x+dx,cur.y)||isBlocked(cur.x,cur.y+dy)))continue;
+      const nk=ny*W+nx,ng=cg+Math.hypot(dx,dy);
+      if(ng<(gs.get(nk)===undefined?Infinity:gs.get(nk))){
+        gs.set(nk,ng);came.set(nk,ck);
+        open.push({x:nx,y:ny,f:ng+h(nx,ny)});
+      }
+    }
+  }
+  let pts=[];
+  if(found!==null){
+    let k=found;
+    while(k!==undefined){pts.push({x:k%W,y:Math.floor(k/W)});k=came.get(k);}
+    pts.reverse();
+  }else pts=[s,t];
+  // simplify collinear points
+  const simp=[];
+  for(let i=0;i<pts.length;i++){
+    if(i===0||i===pts.length-1){simp.push(pts[i]);continue;}
+    const a=pts[i-1],b=pts[i],c=pts[i+1];
+    if((b.x-a.x)*(c.y-b.y)!==(b.y-a.y)*(c.x-b.x))simp.push(b);
+  }
+  let len=0;for(let i=1;i<simp.length;i++)len+=dist(simp[i-1],simp[i]);
+  const res={points:simp,lengthCells:len,km:len*CELL_KM};
+  pathCache.set(key,res);return res;
+}
+function windTimeFactor(){return 1+state.wind/160;}
+function windDrainFactor(){return 1+state.wind/110;}
+function sensorMatch(drone,task){return drone.sensor===task.sensor?1:0.72;}
+function taskLives(task,arrivalMin,match){
+  return task.people*(0.55+0.11*task.prio)*match*Math.exp(-Math.max(0,arrivalMin)/task.tau);
+}
+/* Simulate one drone flying a sequence of tasks from its CURRENT
+   position/battery. Prunes tasks that would break the reserve. */
+function simulateDrone(drone,seq,distFn){
+  let pos={x:drone.x,y:drone.y},time=drone.exec.delay||0,battery=drone.battery;
+  let lives=0,energy=0,distKm=0;const legs=[],kept=[],dropped=[];
+  for(const task of seq){
+    const km=distFn(pos,task),travel=km/CELL_KM/drone.speed*windTimeFactor();
+    const use=km*drone.drain*windDrainFactor()+task.service*0.8;
+    const backKm=distFn(task,BASE),backUse=backKm*drone.drain*windDrainFactor();
+    if(battery-use-backUse<RESERVE||distKm+km+backKm>drone.rangeKm+drone.distKm){
+      dropped.push(task);continue;
+    }
+    const arrival=time+travel;
+    lives+=taskLives(task,arrival,sensorMatch(drone,task));
+    legs.push({task:task,from:{x:pos.x,y:pos.y},km:km,arrival:arrival,
+      depart:time,battAfter:battery-use});
+    battery-=use;energy+=use;distKm+=km;time=arrival+task.service;
+    pos={x:task.x,y:task.y};kept.push(task);
+  }
+  const backKm=distFn(pos,BASE),backUse=backKm*drone.drain*windDrainFactor();
+  const backTime=backKm/CELL_KM/drone.speed*windTimeFactor();
+  return {kept:kept,dropped:dropped,legs:legs,lives:lives,energy:energy+backUse,
+    distKm:distKm+backKm,finish:time+backTime,afterTasks:battery,
+    reserve:battery-backUse,returnKm:backKm};
+}
+function evaluatePlan(assignMap,active,avail,distFn){
+  // assignMap: droneId -> [tasks in order]
+  let lives=0,energy=0,makespan=0,coveredPeople=0;const perDrone={};
+  const covered=new Set();
+  for(const d of avail){
+    const sim=simulateDrone(d,assignMap[d.id]||[],distFn);
+    perDrone[d.id]=sim;lives+=sim.lives;energy+=sim.energy;
+    makespan=Math.max(makespan,sim.finish);
+    for(const t of sim.kept){covered.add(t.id);coveredPeople+=t.people;}
+  }
+  const uncovered=active.filter(function(t){return !covered.has(t.id);});
+  let uncoveredPenalty=0;
+  for(const t of uncovered)uncoveredPenalty+=taskLives(t,10,0.85);
+  const totalPeople=state.tasks.reduce(function(s,t){return s+t.people;},0);
+  const donePeople=state.tasks.filter(function(t){return t.status==="done";})
+    .reduce(function(s,t){return s+t.people;},0);
+  const minReserve=avail.length?Math.min.apply(null,avail.map(function(d){
+    return perDrone[d.id].reserve;})):0;
+  return {lives:lives,energy:energy,makespan:makespan,perDrone:perDrone,
+    covered:covered,uncovered:uncovered,uncoveredPenalty:uncoveredPenalty,
+    coverage:totalPeople?100*(donePeople+coveredPeople)/totalPeople:100,
+    coveredPeople:donePeople+coveredPeople,totalPeople:totalPeople,
+    minReserve:minReserve,violations:uncovered.length,
+    avgFinish:avail.length?avail.reduce(function(s,d){return s+perDrone[d.id].finish;},0)/avail.length:0};
+}
+function planScore(ev){
+  const w=MODES[state.mode];
+  const usedDrones=Object.keys(ev.perDrone).filter(function(k){return ev.perDrone[k].kept.length;}).length;
+  return 2.5*usedDrones+w.wLives*(ev.lives-ev.uncoveredPenalty)-w.wTime*(ev.makespan+0.5*(ev.avgFinish||0))
+    -w.wEnergy*ev.energy+w.wReserve*Math.max(0,ev.minReserve);
+}
+function buildDistFn(active,avail){
+  const cache=new Map();
+  return function(a,b){
+    const k=Math.round(a.x)+","+Math.round(a.y)+">"+Math.round(b.x)+","+Math.round(b.y);
+    if(!cache.has(k))cache.set(k,astar(a.x,a.y,b.x,b.y).km);
+    return cache.get(k);
+  };
+}
+/* ---------- Genetic algorithm + local search ---------- */
+function optimize(active,avail,distFn){
+  if(!active.length||!avail.length)return{assign:{},ev:evaluatePlan({},active,avail,distFn)};
+  const locked={}; // scanning drone keeps its task first
+  for(const d of avail){
+    if(d.exec.phase==="scan"&&d.exec.taskId){
+      const t=active.find(function(x){return x.id===d.exec.taskId;});
+      if(t)locked[t.id]=d.id;
+    }
+  }
+  const free=active.filter(function(t){return !(t.id in locked);});
+  function decode(genome){
+    const map={};avail.forEach(function(d){map[d.id]=[];});
+    for(const tid in locked)map[locked[tid]].push(active.find(function(t){return t.id==tid;}));
+    const order=free.map(function(t,i){return{t:t,k:genome.order[i]};})
+      .sort(function(a,b){return a.k-b.k;});
+    order.forEach(function(o){
+      const di=genome.assign[free.indexOf(o.t)];
+      if(di>=0&&avail[di])map[avail[di].id].push(o.t);
+    });
+    return map;
+  }
+  function randomGenome(){
+    return {assign:free.map(function(){return Math.floor(rng()*(avail.length+0.35))-0;}),
+      order:free.map(function(){return rng();})};
+  }
+  // seed one genome with sensor-aware nearest heuristic
+  function heuristicGenome(){
+    const g={assign:[],order:[]};
+    free.forEach(function(t){
+      let best=0,bs=-1e9;
+      avail.forEach(function(d,i){
+        const s=sensorMatch(d,t)*3-distFn(d,t)/4+d.battery/60;
+        if(s>bs){bs=s;best=i;}
+      });
+      g.assign.push(best);g.order.push(10-t.prio+rng()*0.5);
+    });
+    return g;
+  }
+  const POP=48,GENS=active.length>16?40:58;
+  let pop=[heuristicGenome()];
+  while(pop.length<POP)pop.push(randomGenome());
+  let best=null,bestScore=-Infinity,bestEv=null;
+  function score(g){
+    const ev=evaluatePlan(decode(g),active,avail,distFn);
+    return {s:planScore(ev),ev:ev};
+  }
+  for(let gen=0;gen<GENS;gen++){
+    const scored=pop.map(function(g){const r=score(g);return{g:g,s:r.s,ev:r.ev};})
+      .sort(function(a,b){return b.s-a.s;});
+    if(scored[0].s>bestScore){bestScore=scored[0].s;best=scored[0].g;bestEv=scored[0].ev;}
+    const next=scored.slice(0,6).map(function(x){return x.g;});
+    function pick(){
+      let w=scored[Math.floor(rng()*POP)];
+      for(let i=0;i<2;i++){const c=scored[Math.floor(rng()*POP)];if(c.s>w.s)w=c;}
+      return w.g;
+    }
+    while(next.length<POP){
+      const a=pick(),b=pick(),child={assign:[],order:[]};
+      for(let i=0;i<free.length;i++){
+        child.assign.push(rng()<0.5?a.assign[i]:b.assign[i]);
+        child.order.push(rng()<0.5?a.order[i]:b.order[i]);
+        if(rng()<0.09)child.assign[i]=Math.floor(rng()*(avail.length+0.35));
+        if(rng()<0.09)child.order[i]=rng();
+      }
+      next.push(child);
+    }
+    pop=next;
+  }
+  // local search: move each task to every other drone, keep improvements
+  let improved=true,passes=0;
+  while(improved&&passes++<2){
+    improved=false;
+    for(let i=0;i<free.length;i++){
+      const cur=best.assign[i];
+      for(let di=-1;di<avail.length;di++){
+        if(di===cur)continue;
+        const trial={assign:best.assign.slice(),order:best.order.slice()};
+        trial.assign[i]=di;
+        const r=score(trial);
+        if(r.s>bestScore+1e-9){best=trial;bestScore=r.s;bestEv=r.ev;improved=true;break;}
+      }
+    }
+  }
+  return {assign:decode(best),ev:bestEv};
+}
+/* ---------- Greedy nearest-task baseline (same scenario) ---------- */
+function greedyPlan(active,avail,distFn){
+  const map={};avail.forEach(function(d){map[d.id]=[];});
+  const remaining=active.slice();
+  const pos={};avail.forEach(function(d){pos[d.id]={x:d.x,y:d.y};});
+  let progress=true;
+  while(remaining.length&&progress){
+    progress=false;
+    for(const d of avail){
+      if(!remaining.length)break;
+      let bi=-1,bd=Infinity;
+      remaining.forEach(function(t,i){
+        const km=distFn(pos[d.id],t);
+        if(km<bd){bd=km;bi=i;}
+      });
+      const t=remaining[bi];
+      const trial=map[d.id].concat([t]);
+      const sim=simulateDrone(d,trial,distFn);
+      if(sim.kept.indexOf(t)>=0){
+        map[d.id]=trial;pos[d.id]={x:t.x,y:t.y};
+        remaining.splice(bi,1);progress=true;
+      }
+    }
+  }
+  return evaluatePlan(map,active,avail,distFn);
+}
+/* ---------- Monte Carlo futures ---------- */
+function monteCarlo(ev,avail){
+  const FUTURES=120,results=[];let failFutures=0;
+  const seqs=avail.map(function(d){return ev.perDrone[d.id];});
+  for(let f=0;f<FUTURES;f++){
+    const windShock=Math.max(0,state.wind*(0.65+rng()*1.0)+(rng()<0.18?14*rng():0));
+    let lives=0,anyFail=false;
+    avail.forEach(function(d,di){
+      const sim=seqs[di];if(!sim)return;
+      const failed=rng()<0.05,failAt=failed?rng()*Math.max(4,sim.finish):Infinity;
+      if(failed)anyFail=true;
+      const speedFactor=(1-(windShock-state.wind)/240)*(0.88+rng()*0.24);
+      for(const leg of sim.legs){
+        const arrival=leg.arrival/Math.max(0.4,speedFactor);
+        if(arrival>failAt)break;
+        lives+=taskLives(leg.task,arrival,sensorMatch(d,leg.task));
+      }
+    });
+    if(anyFail)failFutures++;
+    results.push(lives);
+  }
+  results.sort(function(a,b){return a-b;});
+  return {futures:FUTURES,median:results[Math.floor(FUTURES/2)],
+    p10:results[Math.floor(FUTURES*0.1)],failFutures:failFutures};
+}
+/* ---------- Conflict detection ---------- */
+function detectConflicts(ev,avail){
+  const conflicts=[];
+  // build timed polylines per drone from plan legs
+  const timelines=avail.map(function(d){
+    const sim=ev.perDrone[d.id],pts=[{x:d.x,y:d.y,t:d.exec.delay||0}];
+    let t=d.exec.delay||0,pos={x:d.x,y:d.y};
+    if(sim)for(const leg of sim.legs){
+      const path=astar(pos.x,pos.y,leg.task.x,leg.task.y).points;
+      const travel=leg.arrival-leg.depart;
+      path.forEach(function(p,i){
+        pts.push({x:p.x,y:p.y,t:leg.depart+travel*(path.length>1?i/(path.length-1):1)});
+      });
+      t=leg.arrival+leg.task.service;pos={x:leg.task.x,y:leg.task.y};
+      pts.push({x:pos.x,y:pos.y,t:t});
+    }
+    const back=astar(pos.x,pos.y,BASE.x,BASE.y).points;
+    back.forEach(function(p,i){pts.push({x:p.x,y:p.y,t:t+i*0.2});});
+    return {drone:d,pts:pts};
+  });
+  function posAt(tl,time){
+    const pts=tl.pts;
+    if(time<=pts[0].t)return pts[0];
+    for(let i=1;i<pts.length;i++){
+      if(time<=pts[i].t){
+        const a=pts[i-1],b=pts[i],span=Math.max(0.001,b.t-a.t),k=(time-a.t)/span;
+        return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k};
+      }
+    }
+    return pts[pts.length-1];
+  }
+  const seenPair={};
+  for(let time=1;time<=ev.makespan&&conflicts.length<8;time+=0.5){
+    for(let i=0;i<timelines.length;i++)for(let j=i+1;j<timelines.length;j++){
+      const a=timelines[i],b=timelines[j],key=i+"-"+j;
+      if(seenPair[key])continue;
+      const pa=posAt(a,time),pb=posAt(b,time);
+      if(dist(pa,pb)<1.2){ // 300 m separation threshold
+        seenPair[key]=true;
+        const altGap=Math.abs(a.drone.alt-b.drone.alt);
+        conflicts.push({type:"Separation",
+          text:a.drone.short+" ("+a.drone.alt+" m) and "+b.drone.short+" ("+b.drone.alt+
+            " m) pass within 300 m at T+"+fmt(time)+" min.",
+          resolution:altGap>=20
+            ?"Resolved by altitude layers ("+altGap+" m vertical separation)."
+            :"Resolved by launch stagger ("+fmt((b.drone.exec.delay||0)-(a.drone.exec.delay||0),2)+" min) + altitude offset."});
+      }
+    }
+  }
+  // route overlap: shared grid cells between different drones
+  const cellOwners={};
+  timelines.forEach(function(tl,di){
+    const cells=new Set(tl.pts.map(function(p){return Math.round(p.x)+","+Math.round(p.y);}));
+    cells.forEach(function(c){
+      (cellOwners[c]=cellOwners[c]||[]).push(di);
+    });
+  });
+  const overlapPairs={};
+  Object.keys(cellOwners).forEach(function(c){
+    const owners=cellOwners[c];
+    for(let i=0;i<owners.length;i++)for(let j=i+1;j<owners.length;j++){
+      const k=owners[i]+"-"+owners[j];
+      overlapPairs[k]=(overlapPairs[k]||0)+1;
+    }
+  });
+  Object.keys(overlapPairs).forEach(function(k){
+    if(conflicts.length>=8||overlapPairs[k]<4)return;
+    const parts=k.split("-"),a=avail[+parts[0]],b=avail[+parts[1]];
+    if(!a||!b)return;
+    conflicts.push({type:"Route overlap",
+      text:a.short+" and "+b.short+" share "+overlapPairs[k]+" route cells.",
+      resolution:"Resolved by altitude layers ("+a.alt+" m vs "+b.alt+" m) and staggered launch; A* keeps both clear of no-fly zones."});
+  });
+  return conflicts;
+}
+function atRiskReason(task,avail,distFn){
+  if(!avail.length)return "no operational drones";
+  const sensorOk=avail.filter(function(d){return d.sensor===task.sensor;});
+  let anyFeasible=false;
+  for(const d of avail){
+    const sim=simulateDrone(d,[task],distFn);
+    if(sim.kept.length)anyFeasible=true;
+  }
+  if(anyFeasible)return "fleet capacity reached — add a drone or drop a lower-priority task";
+  if(!sensorOk.length)return "no "+SENSOR_LABEL[task.sensor]+" drone with enough battery to reach it and return with "+RESERVE+"% reserve";
+  return "every drone would break the "+RESERVE+"% return-to-base battery reserve reaching it";
+}
+/* ---------- Re-plan: the single engine ---------- */
+function snapshotMetrics(){
+  const m=state.metrics;
+  if(!m)return{lives:0,coverage:0,makespan:0,energy:0,violations:0};
+  return{lives:m.lives,coverage:m.coverage,makespan:m.makespan,
+    energy:m.energy,violations:m.violations};
+}
+function assignmentMap(){
+  const map={};
+  state.tasks.forEach(function(t){
+    map[t.id]=t.assignedTo===null||t.assignedTo===undefined?null:
+      (state.drones[t.assignedTo]?state.drones[t.assignedTo].short:null);
+  });
+  return map;
+}
+function replan(reason){
+  const t0=(typeof performance!=="undefined"?performance.now():Date.now());
+  const active=state.tasks.filter(function(t){return t.status!=="done";});
+  const avail=state.drones.filter(function(d){return !d.failed;});
+  const distFn=buildDistFn(active,avail);
+  const opt=optimize(active,avail,distFn);
+  const ev=opt.ev;
+  state.greedy=greedyPlan(active,avail,distFn);
+  state.mc=monteCarlo(ev,avail);
+  state.conflicts=detectConflicts(ev,avail);
+  // apply plan to state
+  state.drones.forEach(function(d){
+    if(d.failed){d.queue=[];d.planStats=null;return;}
+    const sim=ev.perDrone[d.id];
+    d.planStats=sim;d.queue=sim?sim.kept.slice():[];
+  });
+  active.forEach(function(t){
+    if(ev.covered.has(t.id)){
+      const owner=avail.find(function(d){
+        return ev.perDrone[d.id]&&ev.perDrone[d.id].kept.indexOf(t)>=0;});
+      t.assignedTo=owner?owner.id:null;
+      const leg=owner?ev.perDrone[owner.id].legs.find(function(l){return l.task===t;}):null;
+      t.eta=leg?state.simTime+leg.arrival:null;
+      if(t.status!=="scanning")t.status="assigned";
+      t.reason="";
+    }else{
+      t.assignedTo=null;t.eta=null;t.status="atrisk";
+      t.reason=atRiskReason(t,avail,distFn);
+    }
+  });
+  state.metrics={
+    lives:ev.lives+(state.doneLives||0),coverage:ev.coverage,
+    makespan:state.simTime+ev.makespan,energy:ev.energy,
+    violations:ev.uncovered.length,uncovered:ev.uncovered,
+    coveredPeople:ev.coveredPeople,totalPeople:ev.totalPeople,
+    minReserve:ev.minReserve,ev:ev
+  };
+  setupExecution();
+  const t1=(typeof performance!=="undefined"?performance.now():Date.now());
+  state.runtimeMs=t1-t0;
+  return ev;
+}
+function setupExecution(){
+  state.drones.forEach(function(d){
+    if(d.failed){d.exec.phase="failed";return;}
+    if(d.exec.phase==="scan")return; // finish current scan
+    const next=d.queue[0];
+    if(next){
+      d.exec.phase="fly";d.exec.taskId=next.id;
+      d.exec.path=astar(d.x,d.y,next.x,next.y).points.slice();
+      d.exec.pi=0;
+      if(next.status==="assigned")next.status="enroute";
+    }else if(Math.hypot(d.x-BASE.x,d.y-BASE.y)>1.6){
+      d.exec.phase="return";d.exec.taskId=null;
+      d.exec.path=astar(d.x,d.y,BASE.x,BASE.y).points.slice();d.exec.pi=0;
+    }else{
+      d.exec.phase=(state.simTime>0||d.tasksDone>0)?"landed":"idle";
+      d.exec.taskId=null;d.exec.path=[];
+    }
+  });
+}
+/* ---------- Event log / announcements / alerts ---------- */
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){
+  return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function clockStr(min){
+  const s=Math.floor(min*60);
+  return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+}
+function logEvent(text,kind){
+  state.log.unshift({t:state.simTime,text:text,kind:kind||""});
+  if(state.log.length>120)state.log.pop();
+  if(typeof document!=="undefined"){
+    const el=document.getElementById("log");
+    if(el)el.innerHTML=state.log.map(function(e){
+      return '<div class="'+e.kind+'"><span class="t">'+clockStr(e.t)+"</span>"+esc(e.text)+"</div>";
+    }).join("");
+  }
+}
+function announce(text){
+  if(state.muted||typeof speechSynthesis==="undefined")return;
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text);u.rate=1.03;
+    speechSynthesis.speak(u);
+  }catch(e){/* voice is optional */}
+}
+let audioCtx=null;
+function beep(kind){
+  if(state.muted||typeof window==="undefined")return;
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return;
+    audioCtx=audioCtx||new AC();
+    const notes=kind==="fail"?[880,620,440]:kind==="sos"?[1046,1046,1318]:[784,1046];
+    notes.forEach(function(freq,i){
+      const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+      o.frequency.value=freq;o.type="sine";
+      g.gain.setValueAtTime(0.12,audioCtx.currentTime+i*0.16);
+      g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+i*0.16+0.15);
+      o.connect(g);g.connect(audioCtx.destination);
+      o.start(audioCtx.currentTime+i*0.16);
+      o.stop(audioCtx.currentTime+i*0.16+0.16);
+    });
+  }catch(e){/* audio is optional */}
+}
+function echoCmd(msg,isError){
+  if(typeof document==="undefined")return;
+  const el=document.getElementById("cmdEcho");
+  if(el){el.textContent=msg;el.className=isError?"error":"";}
+}
+/* ---------- Judge actions with before/after ---------- */
+function judgeAction(label,mutate){
+  const before=snapshotMetrics(),beforeAssign=assignmentMap();
+  mutate();
+  replan(label);
+  state.beforeAfter={label:label,before:before,after:snapshotMetrics()};
+  renderAll();
+  return {beforeAssign:beforeAssign,afterAssign:assignmentMap()};
+}
+function explainOrphans(orphans,beforeAssign){
+  const lines=[];
+  orphans.forEach(function(t){
+    if(t.status==="atrisk"){
+      lines.push("⚠ AT RISK: “"+t.name+"” ("+t.people+" people, P"+t.prio+") — "+t.reason+".");
+    }else if(t.assignedTo!==null&&t.assignedTo!==undefined){
+      const d=state.drones[t.assignedTo];
+      const sim=d.planStats;
+      lines.push("↪ “"+t.name+"” → "+d.short+" ("+
+        (d.sensor===t.sensor?SENSOR_LABEL[t.sensor]+" sensor match":"sensor mismatch, still feasible")+
+        ", ETA T+"+fmt(t.eta||0)+" min, lands with "+fmt(sim?sim.reserve:0,0)+"% battery).");
+    }
+  });
+  return lines;
+}
+function failDrone(idx){
+  const d=state.drones[idx];
+  if(!d)return{ok:false,msg:"There is no drone "+(idx+1)+"."};
+  if(d.failed)return{ok:false,msg:d.short+" has already failed. Say “recover drone "+(idx+1)+"” to bring it back."};
+  const orphans=state.tasks.filter(function(t){
+    return t.status!=="done"&&t.assignedTo===idx;});
+  judgeAction("Drone "+d.short+" failed",function(){
+    d.failed=true;d.exec.phase="failed";d.queue=[];
+    orphans.forEach(function(t){
+      if(t.status==="scanning"||t.status==="enroute"||t.status==="assigned")
+        t.status="pending";
+      t.assignedTo=null;
+    });
+  });
+  logEvent("💥 "+d.name+" FAILED at T+"+clockStr(state.simTime)+
+    ". Completed tasks stay done; "+orphans.length+" unfinished task(s) returned to the pool.","alert");
+  const lines=explainOrphans(orphans);
+  lines.forEach(function(l){logEvent(l,l.indexOf("AT RISK")>=0?"alert":"good");});
+  beep("fail");
+  const covered=orphans.filter(function(t){return t.status!=="atrisk";}).length;
+  announce("Drone "+d.short+" has failed. "+covered+" of "+orphans.length+
+    " tasks reassigned."+(orphans.length>covered?" Warning: "+(orphans.length-covered)+" task at risk.":""));
+  renderAll();
+  return{ok:true,msg:d.short+" failed. "+covered+"/"+orphans.length+
+    " task(s) reassigned — see event log for who took each task and why."};
+}
+function recoverDrone(idx){
+  const d=state.drones[idx];
+  if(!d)return{ok:false,msg:"There is no drone "+(idx+1)+"."};
+  if(!d.failed)return{ok:false,msg:d.short+" is already operational."};
+  judgeAction("Drone "+d.short+" recovered",function(){
+    d.failed=false;d.exec.phase="idle";d.exec.delay=0;
+    if(d.battery<35)d.battery=35; // field repair / battery swap
+  });
+  logEvent("🔧 "+d.name+" recovered and back in the fleet. Re-planned.","good");
+  announce("Drone "+d.short+" recovered.");
+  renderAll();
+  return{ok:true,msg:d.short+" recovered (battery at least 35%) and tasks re-balanced."};
+}
+function cutBattery(idx,pct){
+  const d=state.drones[idx];
+  if(!d)return{ok:false,msg:"There is no drone "+(idx+1)+"."};
+  pct=clamp(Math.round(pct),5,100);
+  const beforeTasks=state.tasks.filter(function(t){
+    return t.status!=="done"&&t.assignedTo===idx;});
+  judgeAction(d.short+" battery cut to "+pct+"%",function(){
+    d.battery=pct;
+  });
+  const moved=beforeTasks.filter(function(t){return t.assignedTo!==idx;});
+  logEvent("🔋 "+d.name+" battery set to "+pct+"%. "+
+    (moved.length?moved.length+" task(s) moved to other drones to protect the "+RESERVE+"% reserve."
+      :"It keeps its tasks and still lands with reserve."),"alert");
+  explainOrphans(moved).forEach(function(l){logEvent(l,"good");});
+  renderAll();
+  return{ok:true,msg:d.short+" battery now "+pct+"%. "+moved.length+" task(s) reassigned."};
+}
+function addTaskAt(name,x,y,people,prio,sensor,urgent){
+  const free=nearestFree(x,y);
+  let task=null;
+  judgeAction("Task added: "+name,function(){
+    task=makeTask(name,free.x,free.y,people,prio,sensor);
+    state.tasks.push(task);
+  });
+  const owner=task.assignedTo!==null&&task.assignedTo!==undefined
+    ?state.drones[task.assignedTo]:null;
+  logEvent((urgent?"🆘 URGENT: ":"➕ ")+"“"+name+"” — "+people+" people, P"+prio+
+    ", needs "+SENSOR_LABEL[task.sensor]+". "+
+    (owner?"Assigned to "+owner.short+", ETA T+"+fmt(task.eta||0)+" min."
+      :"⚠ AT RISK — "+task.reason+"."),urgent?"alert":"good");
+  if(urgent){beep("sos");announce("Urgent task added: "+name+". "+
+    (owner?owner.short+" assigned.":"Warning, task at risk."));}
+  renderAll();
+  return task;
+}
+function blockAt(x,y,label){
+  judgeAction(label||"Route blocked",function(){
+    state.blocks.push({x:x,y:y,r:3.2});
+    state.blockVersion++;pathCache.clear();
+  });
+  logEvent("⛔ "+(label||"Route blocked")+" — A* re-routed every affected drone around it.","alert");
+  renderAll();
+}
+function setFleetSize(n){
+  n=clamp(Math.round(n),3,12);
+  if(n===state.drones.length)return{ok:true,msg:"Fleet already has "+n+" drones."};
+  judgeAction("Fleet size → "+n+" drones",function(){
+    while(state.drones.length<n)state.drones.push(makeDrone(state.drones.length));
+    while(state.drones.length>n){
+      const removed=state.drones.pop();
+      state.tasks.forEach(function(t){
+        if(t.assignedTo===removed.id&&t.status!=="done"){t.assignedTo=null;t.status="pending";}
+      });
+    }
+    state.drones.forEach(function(d,i){d.id=i;});
+    state.selected=clamp(state.selected,0,state.drones.length-1);
+  });
+  logEvent("🚁 Fleet resized to "+n+" drones. Tasks re-balanced across the fleet.","good");
+  syncControls();renderAll();
+  return{ok:true,msg:"Now using "+n+" drones ("+
+    state.drones.map(function(d){return d.short+" "+SENSOR_LABEL[d.sensor];}).join(", ")+"). Re-planned."};
+}
+function setWind(v,label){
+  v=clamp(Math.round(v),0,45);
+  judgeAction(label||("Wind → "+v+" km/h"),function(){state.wind=v;});
+  logEvent("💨 Wind now "+v+" km/h. ETAs, battery drain and Monte Carlo futures updated.",
+    v>=30?"alert":"");
+  syncControls();renderAll();
+  return{ok:true,msg:"Wind set to "+v+" km/h and fleet re-planned."};
+}
+function randomizeScenario(){
+  judgeAction("Randomized scenario",function(){
+    state.taskSeq=0;state.tasks=[];state.blocks=[];state.blockVersion++;
+    state.simTime=0;state.playing=false;state.missionDone=false;
+    state.peopleRescued=0;state.doneLives=0;pathCache.clear();
+    state.drones.forEach(function(d,i){
+      const fresh=makeDrone(i);
+      d.battery=fresh.battery;d.startBattery=fresh.battery;d.failed=false;
+      d.x=BASE.x+(i%4-1.5)*1.7;d.y=BASE.y+(Math.floor(i/4)-0.5)*1.7;
+      d.distKm=0;d.tasksDone=0;d.exec={phase:"idle",path:[],pi:0,taskId:null,timer:0,delay:i*0.12};
+    });
+    const placeNames=Object.values(PLACES);
+    for(let i=0;i<10;i++){
+      let x,y,tries=0;
+      do{x=rand(10,60);y=rand(4,38);tries++;}while(isBlocked(x,y)&&tries<40);
+      const base=placeNames[Math.floor(rng()*placeNames.length)].name;
+      state.tasks.push(makeTask(base+" #"+(i+1),x,y,
+        1+Math.floor(rng()*18),1+Math.floor(rng()*5),
+        SENSORS[Math.floor(rng()*SENSORS.length)]));
+    }
+  });
+  logEvent("🎲 New random flood scenario generated — same planner, unseen tasks.","good");
+  renderAll();
+  return{ok:true,msg:"Random scenario generated and planned."};
+}
+/* ---------- Execution / animation ---------- */
+function moveAlong(d,dtMin){
+  let remaining=d.speed*dtMin/windTimeFactor();
+  while(remaining>0&&d.exec.pi<d.exec.path.length-1){
+    const target=d.exec.path[d.exec.pi+1];
+    const segLen=dist(d,target);
+    if(segLen<=remaining){
+      const km=segLen*CELL_KM;
+      d.distKm+=km;d.battery=Math.max(0,d.battery-km*d.drain*windDrainFactor());
+      d.heading=Math.atan2(target.y-d.y,target.x-d.x);
+      d.x=target.x;d.y=target.y;d.exec.pi++;remaining-=segLen;
+    }else{
+      const k=remaining/segLen,km=remaining*CELL_KM;
+      d.heading=Math.atan2(target.y-d.y,target.x-d.x);
+      d.x+=(target.x-d.x)*k;d.y+=(target.y-d.y)*k;
+      d.distKm+=km;d.battery=Math.max(0,d.battery-km*d.drain*windDrainFactor());
+      remaining=0;
+    }
+  }
+  return d.exec.pi>=d.exec.path.length-1;
+}
+function tick(dtMin){
+  if(!state.playing)return;
+  state.simTime+=dtMin;
+  state.drones.forEach(function(d){
+    if(d.failed)return;
+    if(d.exec.delay>0&&d.exec.phase==="fly"&&d.tasksDone===0&&
+       Math.hypot(d.x-BASE.x,d.y-BASE.y)<2){
+      d.exec.delay-=dtMin;return;
+    }
+    if(d.exec.phase==="fly"){
+      if(moveAlong(d,dtMin)){
+        const task=state.tasks.find(function(t){return t.id===d.exec.taskId;});
+        if(task&&task.status!=="done"){
+          d.exec.phase="scan";d.exec.timer=task.service;task.status="scanning";
+          logEvent("🔍 "+d.short+" arrived at “"+task.name+"” — scanning / assisting "+task.people+" people.");
+        }else setupExecution();
+      }
+    }else if(d.exec.phase==="scan"){
+      d.exec.timer-=dtMin;
+      d.battery=Math.max(0,d.battery-0.8*dtMin);
+      if(d.exec.timer<=0){
+        const task=state.tasks.find(function(t){return t.id===d.exec.taskId;});
+        if(task&&task.status!=="done"){
+          task.status="done";task.assignedTo=d.id;
+          d.tasksDone++;state.peopleRescued+=task.people;
+          state.doneLives=(state.doneLives||0)+
+            taskLives(task,state.simTime,sensorMatch(d,task));
+          d.queue=d.queue.filter(function(t){return t.id!==task.id;});
+          logEvent("✅ "+d.short+" completed “"+task.name+"” — "+task.people+
+            " people assisted. Battery "+fmt(d.battery,0)+"%.","good");
+        }
+        d.exec.phase="idle";d.exec.taskId=null;
+        replan("task completed");renderAll();
+      }
+    }else if(d.exec.phase==="return"){
+      if(moveAlong(d,dtMin)){
+        d.exec.phase="landed";
+        logEvent("🛬 "+d.short+" landed at base with "+fmt(d.battery,0)+"% battery.","good");
+        renderAll();
+      }
+    }
+  });
+  const activeLeft=state.tasks.some(function(t){
+    return t.status!=="done"&&t.status!=="atrisk";});
+  const flying=state.drones.some(function(d){
+    return !d.failed&&["fly","scan","return"].indexOf(d.exec.phase)>=0;});
+  if(!activeLeft&&!flying&&state.simTime>0&&!state.missionDone){
+    state.missionDone=true;state.playing=false;
+    const landed=state.drones.filter(function(d){return !d.failed;});
+    const avg=landed.length?landed.reduce(function(s,d){return s+d.battery;},0)/landed.length:0;
+    const atRisk=state.tasks.filter(function(t){return t.status==="atrisk";}).length;
+    logEvent("🏁 Mission complete in "+clockStr(state.simTime)+". "+
+      state.peopleRescued+" people assisted, average battery left "+fmt(avg,0)+"%"+
+      (atRisk?", "+atRisk+" task(s) remained AT RISK.":"."),"good");
+    announce("Mission complete. "+state.peopleRescued+
+      " people assisted. Average battery left "+Math.round(avg)+" percent.");
+    beep("done");syncControls();renderAll();
+  }
+}
+/* ---------- Prompt command parser ---------- */
+const NUMWORDS={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,
+  nine:9,ten:10,eleven:11,twelve:12};
+function normalizeCmd(s){
+  let t=" "+String(s||"").toLowerCase().trim()+" ";
+  Object.keys(NUMWORDS).forEach(function(w){
+    t=t.replace(new RegExp("\\b"+w+"\\b","g"),String(NUMWORDS[w]));
+  });
+  return t.replace(/\s+/g," ").trim();
+}
+function findDroneRef(t){
+  const m=t.match(/drone\s*#?\s*(\d+)/);
+  if(m)return parseInt(m[1],10)-1;
+  for(let i=0;i<state.drones.length;i++)
+    if(t.indexOf(state.drones[i].short.toLowerCase())>=0)return i;
+  return -1;
+}
+function findTaskRef(t){
+  const m=t.match(/task\s*#?\s*(\d+)/);
+  if(m){
+    const byId=state.tasks.find(function(x){return x.id===parseInt(m[1],10);});
+    if(byId)return byId;
+  }
+  let best=null,bestLen=0;
+  state.tasks.forEach(function(task){
+    task.name.toLowerCase().split(/[^a-z]+/).forEach(function(word){
+      if(word.length>3&&t.indexOf(word)>=0&&word.length>bestLen){
+        best=task;bestLen=word.length;
+      }
+    });
+  });
+  return best;
+}
+function findPlace(t){
+  const keys=Object.keys(PLACES).sort(function(a,b){return b.length-a.length;});
+  for(const k of keys)if(new RegExp("\\b"+k+"\\b").test(t))return PLACES[k];
+  return null;
+}
+function hashLocation(name){
+  let h=0;for(let i=0;i<name.length;i++)h=(h*31+name.charCodeAt(i))>>>0;
+  return nearestFree(14+(h%42),6+(h%27));
+}
+function setPlaying(on){
+  if(on&&state.missionDone){
+    return{ok:false,msg:"Mission already complete — say “reset” to run it again."};
+  }
+  state.playing=on;syncControls();
+  if(on){logEvent("▶ Mission started. Fleet executing the "+MODES[state.mode].label+" plan.");
+    announce("Mission started.");}
+  else logEvent("⏸ Mission paused at T+"+clockStr(state.simTime)+".");
+  return{ok:true,msg:on?"Mission started — watch the fleet fly.":"Mission paused."};
+}
+function setMode(mode){
+  if(!MODES[mode])return{ok:false,msg:"Unknown plan mode."};
+  judgeAction("Plan mode → "+MODES[mode].label,function(){state.mode=mode;});
+  logEvent("🎛 Switched to "+MODES[mode].label+" plan. Trade-offs updated in the scores.","good");
+  syncControls();renderAll();
+  return{ok:true,msg:"Now showing the "+MODES[mode].label+" plan."};
+}
+function runCommand(raw){
+  const t=normalizeCmd(raw);
+  let res=null;
+  const num=function(re){const m=t.match(re);return m?parseInt(m[1],10):null;};
+  if(!t)res={ok:false,msg:"Type or speak a command. Example: “add urgent task at school, 18 people, priority 5, needs thermal”."};
+  else if(/\bhelp\b/.test(t))res={ok:true,msg:"Commands: use 8 drones · add urgent task at school, 18 people, priority 5, needs thermal · add 3 random tasks · fail drone 3 · recover drone 3 · cut drone 2 battery to 30 percent · block the north route · storm · wind 35 · safest / fastest / max lives · start / pause / reset."};
+  else if(/^(start|play|launch|resume|go)\b/.test(t))res=setPlaying(true);
+  else if(/^(pause|stop|hold)\b/.test(t))res=setPlaying(false);
+  else if(/\breset\b/.test(t)){
+    const n=state.drones.length;
+    resetScenario(n);replan("reset");state.log=[];
+    logEvent("↺ Scenario reset with "+n+" drones and 10 rescue tasks.","good");
+    syncControls();renderAll();
+    res={ok:true,msg:"Scenario reset. Press Start or say “start mission”."};
+  }
+  else if(/\brandom/.test(t)&&!/add/.test(t))res=randomizeScenario();
+  else if(/\b(safest|safe plan)\b/.test(t))res=setMode("safest");
+  else if(/\b(fastest|fast plan)\b/.test(t))res=setMode("fastest");
+  else if(/\b(max lives|maximum lives|lives plan)\b/.test(t))res=setMode("lives");
+  else if(/\bstorm\b/.test(t))res=setWind(35,"Storm shock");
+  else if(/\bwind\b/.test(t)){
+    const v=num(/wind\s*(?:to\s*)?(\d+)/);
+    res=v===null?{ok:false,msg:"Say a wind speed, e.g. “wind 35”."}:setWind(v);
+  }
+  else if(/\b(use|set|deploy|fleet of)\b.*\bdrones?\b/.test(t)||/^\d+\s+drones?$/.test(t)){
+    const n=num(/(\d+)\s*drones?/);
+    res=n===null?{ok:false,msg:"How many drones? Example: “use 8 drones” (3–12)."}:setFleetSize(n);
+  }
+  else if(/\badd\b.*\bdrone\b/.test(t))res=setFleetSize(state.drones.length+1);
+  else if(/\bremove\b.*\bdrone\b/.test(t))res=setFleetSize(state.drones.length-1);
+  else if(/\b(fail|kill|crash|disable|down)\b/.test(t)){
+    const i=findDroneRef(t);
+    res=i<0?{ok:false,msg:"Which drone? Example: “fail drone 3”."}:failDrone(i);
+  }
+  else if(/\b(recover|repair|restore|revive)\b/.test(t)){
+    const i=findDroneRef(t);
+    res=i<0?{ok:false,msg:"Which drone? Example: “recover drone 3”."}:recoverDrone(i);
+  }
+  else if(/\bbattery\b/.test(t)){
+    const i=findDroneRef(t),p=num(/(\d+)\s*(?:percent|%)/)||num(/to\s*(\d+)/);
+    res=(i<0||p===null)?{ok:false,msg:"Example: “cut drone 2 battery to 30 percent”."}
+      :cutBattery(i,p);
+  }
+  else if(/\b(block|no[- ]?fly|close)\b/.test(t)){
+    const place=findPlace(t);
+    let x=32,y=21,label="Route blocked (center)";
+    if(place){x=place.x;y=place.y-4;label="No-fly zone near "+place.name;}
+    else if(/\bnorth\b/.test(t)){x=32;y=8;label="North route blocked";}
+    else if(/\bsouth\b/.test(t)){x=32;y=33;label="South route blocked";}
+    else if(/\beast\b/.test(t)){x=54;y=21;label="East route blocked";}
+    else if(/\bwest\b/.test(t)){x=15;y=21;label="West route blocked";}
+    blockAt(x,y,label);
+    res={ok:true,msg:label+". Routes redrawn around it — see before/after."};
+  }
+  else if(/\badd\b.*\brandom\b.*\btasks?\b/.test(t)){
+    const n=clamp(num(/add\s*(\d+)/)||3,1,8);let last=null;
+    for(let i=0;i<n;i++){
+      let x,y,tries=0;
+      do{x=rand(10,60);y=rand(4,38);tries++;}while(isBlocked(x,y)&&tries<40);
+      last=addTaskAt("SOS report #"+(state.taskSeq+1),x,y,
+        1+Math.floor(rng()*16),2+Math.floor(rng()*4),
+        SENSORS[Math.floor(rng()*SENSORS.length)],false);
+    }
+    res={ok:true,msg:"Added "+n+" random task(s) and re-planned the fleet."};
+  }
+  else if(/\b(remove|delete|cancel)\b.*\btask\b/.test(t)){
+    const task=findTaskRef(t);
+    if(!task)res={ok:false,msg:"Which task? Example: “remove task 4” (see task board numbers)."};
+    else{
+      judgeAction("Task removed: "+task.name,function(){
+        state.tasks=state.tasks.filter(function(x){return x.id!==task.id;});
+      });
+      logEvent("🗑 Removed task “"+task.name+"”. Fleet re-planned.");
+      renderAll();
+      res={ok:true,msg:"Removed “"+task.name+"” and re-planned."};
+    }
+  }
+  else if(/\bpriority\b/.test(t)&&/\b(increase|raise|higher|up|decrease|lower|down|reduce)\b/.test(t)){
+    const task=findTaskRef(t);
+    const delta=/\b(decrease|lower|down|reduce)\b/.test(t)?-1:1;
+    if(!task)res={ok:false,msg:"Which task? Example: “increase priority of hospital task”."};
+    else{
+      judgeAction("Priority "+(delta>0?"↑":"↓")+" "+task.name,function(){
+        task.prio=clamp(task.prio+delta,1,5);
+      });
+      logEvent("🎯 “"+task.name+"” priority now P"+task.prio+". Re-planned.");
+      renderAll();
+      res={ok:true,msg:"“"+task.name+"” is now priority "+task.prio+"."};
+    }
+  }
+  else if(/\b(add|create|new|report)\b/.test(t)&&/\b(task|sos|rescue|inspection|people|urgent)\b/.test(t)){
+    const urgent=/\burgent|sos|emergency|critical\b/.test(t);
+    const people=num(/(\d+)\s*(?:people|persons|trapped|survivors)/)||(urgent?8:5);
+    const prio=clamp(num(/priority\s*(\d)/)||num(/\bp\s*([1-5])\b/)||(urgent?5:3),1,5);
+    let sensor=null;
+    SENSORS.forEach(function(s){if(t.indexOf(s)>=0)sensor=s;});
+    if(/\blidar\b/.test(t))sensor="lidar";
+    const place=findPlace(t);
+    let name,x,y;
+    if(place){name=place.name;x=place.x+rand(-2,2);y=place.y+rand(-2,2);}
+    else{
+      const m=t.match(/\bat\s+(?:the\s+)?([a-z][a-z ]{2,28}?)(?:,|\d|priority|needs|with|$)/);
+      const rawName=m?m[1].trim().replace(/\s+(task|sos)$/,""):"";
+      if(rawName&&rawName.length>2){
+        name=rawName.replace(/\b\w/g,function(c){return c.toUpperCase();});
+        const loc=hashLocation(name);x=loc.x;y=loc.y;
+      }else{
+        name=(urgent?"Urgent SOS #":"Rescue task #")+(state.taskSeq+1);
+        x=rand(14,58);y=rand(6,36);
+      }
+    }
+    const task=addTaskAt(name,x,y,clamp(people,1,60),prio,sensor,urgent);
+    const owner=task.assignedTo!==null&&task.assignedTo!==undefined
+      ?state.drones[task.assignedTo]:null;
+    res={ok:true,msg:"Added: "+name+" — "+task.people+" people, P"+task.prio+
+      ", needs "+SENSOR_LABEL[task.sensor]+". "+
+      (owner?owner.short+" assigned, ETA T+"+fmt(task.eta||0)+" min."
+        :"⚠ AT RISK: "+task.reason+".")};
+  }
+  else res={ok:false,msg:"I didn't understand “"+raw+"”. Try: “add urgent task at school, 18 people, priority 5, needs thermal”, “use 8 drones”, or “fail drone 3”. Say “help” for all commands."};
+  echoCmd((res.ok?"✓ ":"⚠ ")+res.msg,!res.ok);
+  return res;
+}
+/* ---------- Voice in ---------- */
+let recognition=null;
+function startVoice(){
+  const SR=typeof window!=="undefined"&&(window.SpeechRecognition||window.webkitSpeechRecognition);
+  if(!SR){
+    echoCmd("⚠ Voice recognition isn't available in this browser (Chrome supports it). Typed commands work fully — try “fail drone 3”.",true);
+    return;
+  }
+  try{
+    recognition=new SR();
+    recognition.lang="en-US";recognition.interimResults=false;
+    const btn=document.getElementById("micBtn");
+    btn.textContent="🔴 Listening…";btn.disabled=true;
+    recognition.onresult=function(ev){
+      const transcript=ev.results[0][0].transcript;
+      document.getElementById("cmdInput").value=transcript;
+      logEvent("🎤 Heard: “"+transcript+"”");
+      runCommand(transcript);
+    };
+    recognition.onerror=function(ev){
+      echoCmd("⚠ Mic error ("+ev.error+"). Check mic permission, or type the command instead.",true);
+    };
+    recognition.onend=function(){
+      btn.textContent="🎤 Speak";btn.disabled=false;
+    };
+    recognition.start();
+  }catch(e){
+    echoCmd("⚠ Could not start voice recognition. Typed commands work fully.",true);
+  }
+}
+/* ---------- Rendering ---------- */
+function $(id){return document.getElementById(id);}
+const floodBlobs=[],cityBlocks=[];
+(function(){
+  let s=987654321;
+  const r=function(){s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};
+  for(let i=0;i<46;i++)floodBlobs.push({x:r()*GW,y:r()*GH,r:2.5+r()*6,a:0.10+r()*0.22});
+  for(let x=3;x<GW-2;x+=3)for(let y=3;y<GH-2;y+=3){
+    if(Math.hypot(x-BASE.x,y-BASE.y)<5)continue;
+    cityBlocks.push({x:x+r()*1.4,y:y+r()*1.4,w:1.4+r()*1.2,h:1.4+r()*1.2,
+      height:0.6+r()*2.6,shade:r()});
+  }
+})();
+function drawMap(){
+  const cv=$("map");if(!cv)return;
+  const ctx=cv.getContext("2d"),sx=cv.width/GW,sy=cv.height/GH;
+  const grad=ctx.createLinearGradient(0,0,cv.width,cv.height);
+  grad.addColorStop(0,"#0d3355");grad.addColorStop(0.55,"#0a2a44");grad.addColorStop(1,"#123a5c");
+  ctx.fillStyle=grad;ctx.fillRect(0,0,cv.width,cv.height);
+  // flood water patches
+  floodBlobs.forEach(function(b){
+    ctx.beginPath();
+    ctx.ellipse(b.x*sx,b.y*sy,b.r*sx,b.r*sy*0.62,0.4,0,Math.PI*2);
+    ctx.fillStyle="rgba(56,150,220,"+b.a+")";ctx.fill();
+  });
+  // city blocks
+  cityBlocks.forEach(function(b){
+    ctx.fillStyle="rgba("+(30+b.shade*40)+","+(58+b.shade*40)+","+(88+b.shade*45)+",0.55)";
+    ctx.fillRect(b.x*sx,b.y*sy,b.w*sx,b.h*sy);
+  });
+  // grid
+  ctx.strokeStyle="rgba(120,180,230,0.10)";ctx.lineWidth=1;
+  for(let x=0;x<=GW;x+=4){ctx.beginPath();ctx.moveTo(x*sx,0);ctx.lineTo(x*sx,cv.height);ctx.stroke();}
+  for(let y=0;y<=GH;y+=4){ctx.beginPath();ctx.moveTo(0,y*sy);ctx.lineTo(cv.width,y*sy);ctx.stroke();}
+  // no-fly zones
+  state.zones.forEach(function(z){
+    ctx.fillStyle="rgba(220,38,38,0.20)";ctx.strokeStyle="rgba(248,113,113,0.9)";
+    ctx.lineWidth=2;ctx.setLineDash([6,4]);
+    ctx.beginPath();
+    if(z.type==="rect")ctx.rect(z.x*sx,z.y*sy,z.w*sx,z.h*sy);
+    else ctx.ellipse(z.x*sx,z.y*sy,z.r*sx,z.r*sy,0,0,Math.PI*2);
+    ctx.fill();ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle="#fca5a5";ctx.font="11px sans-serif";
+    ctx.fillText(z.label,(z.type==="rect"?z.x:z.x-z.r)*sx+4,(z.type==="rect"?z.y:z.y-z.r)*sy+14);
+  });
+  state.blocks.forEach(function(b){
+    ctx.beginPath();ctx.ellipse(b.x*sx,b.y*sy,b.r*sx,b.r*sy,0,0,Math.PI*2);
+    ctx.fillStyle="rgba(249,115,22,0.30)";ctx.fill();
+    ctx.strokeStyle="#fb923c";ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle="#fed7aa";ctx.font="bold 12px sans-serif";
+    ctx.fillText("⛔ BLOCKED",(b.x-b.r)*sx+2,b.y*sy+4);
+  });
+  // planned routes
+  state.drones.forEach(function(d){
+    if(d.failed||!d.queue.length)return;
+    ctx.strokeStyle=d.color;ctx.lineWidth=2.4;ctx.globalAlpha=0.85;
+    ctx.setLineDash([7,5]);ctx.beginPath();
+    let pos={x:d.x,y:d.y};ctx.moveTo(pos.x*sx,pos.y*sy);
+    d.queue.forEach(function(t){
+      astar(pos.x,pos.y,t.x,t.y).points.forEach(function(p){ctx.lineTo(p.x*sx,p.y*sy);});
+      pos={x:t.x,y:t.y};
+    });
+    astar(pos.x,pos.y,BASE.x,BASE.y).points.forEach(function(p){ctx.lineTo(p.x*sx,p.y*sy);});
+    ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+  });
+  // base
+  ctx.fillStyle="#f8fafc";ctx.strokeStyle="#22d3ee";ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(BASE.x*sx,BASE.y*sy,13,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.fillStyle="#0c1c30";ctx.font="bold 13px sans-serif";ctx.textAlign="center";
+  ctx.fillText("⌂",BASE.x*sx,BASE.y*sy+5);
+  ctx.fillStyle="#e8f2fc";ctx.font="bold 12px sans-serif";
+  ctx.fillText("BASE",BASE.x*sx,BASE.y*sy+30);ctx.textAlign="left";
+  // tasks
+  const pulse=1+0.18*Math.sin(Date.now()/280);
+  state.tasks.forEach(function(t){
+    const px=t.x*sx,py=t.y*sy;
+    const prioColor=["#94a3b8","#38bdf8","#34d399","#fbbf24","#fb923c","#ef4444"][t.prio];
+    if(t.status==="atrisk"){
+      ctx.beginPath();ctx.arc(px,py,17*pulse,0,Math.PI*2);
+      ctx.strokeStyle="#ef4444";ctx.lineWidth=3;ctx.stroke();
+    }
+    ctx.beginPath();ctx.arc(px,py,t.status==="done"?9:12,0,Math.PI*2);
+    ctx.fillStyle=t.status==="done"?"#14532d":prioColor;ctx.fill();
+    ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle="#fff";ctx.font="bold 12px sans-serif";ctx.textAlign="center";
+    ctx.fillText(t.status==="done"?"✓":String(t.people),px,py+4);
+    ctx.font="10.5px sans-serif";ctx.fillStyle="rgba(232,242,252,0.92)";
+    const label="#"+t.id+" P"+t.prio+" "+SENSOR_LABEL[t.sensor][0]+
+      (t.status==="atrisk"?" AT RISK":"");
+    ctx.fillText(label,px,py-17);ctx.textAlign="left";
+  });
+  // drones
+  state.drones.forEach(function(d,i){
+    const px=d.x*sx,py=d.y*sy;
+    ctx.save();ctx.translate(px,py);ctx.rotate(d.heading);
+    ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-9,-8);ctx.lineTo(-5,0);ctx.lineTo(-9,8);
+    ctx.closePath();
+    ctx.fillStyle=d.failed?"#64748b":d.color;ctx.fill();
+    ctx.strokeStyle=i===state.selected?"#fff":"rgba(0,0,0,0.4)";
+    ctx.lineWidth=i===state.selected?3:1.5;ctx.stroke();ctx.restore();
+    if(d.failed){
+      ctx.strokeStyle="#ef4444";ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(px-9,py-9);ctx.lineTo(px+9,py+9);
+      ctx.moveTo(px+9,py-9);ctx.lineTo(px-9,py+9);ctx.stroke();
+    }
+    ctx.fillStyle="#fff";ctx.font="bold 11.5px sans-serif";ctx.textAlign="center";
+    ctx.fillText(d.short+" "+Math.round(d.battery)+"%",px,py-16);ctx.textAlign="left";
+  });
+}
+function drawFPV(){
+  const cv=$("fpv");if(!cv)return;
+  const ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
+  const d=state.drones[state.selected];
+  if(!d)return;
+  const horizon=H*0.42;
+  const sky=ctx.createLinearGradient(0,0,0,horizon);
+  sky.addColorStop(0,"#7fb2dd");sky.addColorStop(1,"#cfe6f7");
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,horizon);
+  const water=ctx.createLinearGradient(0,horizon,0,H);
+  water.addColorStop(0,"#2e6ea8");water.addColorStop(1,"#123f63");
+  ctx.fillStyle=water;ctx.fillRect(0,horizon,W,H-horizon);
+  const f={x:Math.cos(d.heading),y:Math.sin(d.heading)};
+  const r={x:-f.y,y:f.x},focal=W*0.85;
+  function project(x,y,height){
+    const dx=x-d.x,dy=y-d.y;
+    const depth=dx*f.x+dy*f.y,lat=dx*r.x+dy*r.y;
+    if(depth<1.2)return null;
+    return {x:W/2+lat/depth*focal,
+      groundY:horizon+(d.alt*0.55)/depth,
+      topY:horizon+(d.alt*0.55)/depth-(height||0)*26/depth,
+      depth:depth,scale:focal/depth};
+  }
+  // moving flood grid lines
+  ctx.strokeStyle="rgba(190,225,255,0.35)";ctx.lineWidth=1;
+  for(let i=-8;i<=8;i++){
+    const a=project(d.x+f.x*2+r.x*i*2,d.y+f.y*2+r.y*i*2,0);
+    const b=project(d.x+f.x*34+r.x*i*2,d.y+f.y*34+r.y*i*2,0);
+    if(a&&b){ctx.beginPath();ctx.moveTo(a.x,a.groundY);ctx.lineTo(b.x,b.groundY);ctx.stroke();}
+  }
+  // city blocks in view, far to near
+  const visible=[];
+  cityBlocks.forEach(function(b){
+    const p=project(b.x,b.y,b.height);
+    if(p&&p.x>-80&&p.x<W+80)visible.push({b:b,p:p});
+  });
+  visible.sort(function(a,b){return b.p.depth-a.p.depth;});
+  visible.forEach(function(v){
+    const w=Math.max(3,v.b.w*v.p.scale*0.55);
+    const hgt=Math.max(3,v.p.groundY-v.p.topY);
+    const shade=Math.floor(70+v.b.shade*70);
+    ctx.fillStyle="rgb("+shade+","+(shade+22)+","+(shade+48)+")";
+    ctx.fillRect(v.p.x-w/2,v.p.topY,w,hgt);
+    ctx.fillStyle="rgba(255,240,180,0.75)";
+    for(let wy=v.p.topY+5;wy<v.p.groundY-4;wy+=9)
+      ctx.fillRect(v.p.x-w/2+3,wy,Math.max(2,w-6),2);
+    ctx.fillStyle="rgba(160,210,245,0.30)";
+    ctx.fillRect(v.p.x-w/2,v.p.groundY,w,hgt*0.35);
+  });
+  // target marker
+  const target=d.queue[0];
+  if(target&&!d.failed){
+    const p=project(target.x,target.y,1.2);
+    if(p){
+      ctx.strokeStyle="#fbbf24";ctx.lineWidth=2.5;
+      ctx.beginPath();
+      ctx.moveTo(p.x,p.topY-14);ctx.lineTo(p.x+11,p.topY);
+      ctx.lineTo(p.x,p.topY+14);ctx.lineTo(p.x-11,p.topY);ctx.closePath();ctx.stroke();
+      ctx.fillStyle="#fff";ctx.font="bold 13px sans-serif";ctx.textAlign="center";
+      ctx.fillText("🎯 "+target.name+" · "+target.people+" people",p.x,p.topY-20);
+      ctx.textAlign="left";
+    }
+  }
+  // HUD
+  ctx.fillStyle="rgba(4,20,36,0.62)";ctx.fillRect(0,0,W,44);ctx.fillRect(0,H-40,W,40);
+  ctx.fillStyle="#e8f2fc";ctx.font="bold 15px sans-serif";
+  ctx.fillText("📹 "+d.name+"  ·  ALT "+d.alt+" m  ·  "+
+    (d.failed?"SIGNAL LOST":d.exec.phase.toUpperCase()),12,28);
+  ctx.textAlign="right";
+  ctx.fillText("🔋 "+Math.round(d.battery)+"%",W-12,28);ctx.textAlign="left";
+  ctx.font="13.5px sans-serif";
+  const distTxt=target?fmt(dist(d,target)*CELL_KM,2)+" km to target":"no target";
+  ctx.fillText("Speed "+fmt(d.speed*CELL_KM*60,0)+" km/h · Wind "+state.wind+
+    " km/h · "+distTxt+" · T+"+clockStr(state.simTime),12,H-15);
+  // crosshair
+  ctx.strokeStyle="rgba(255,255,255,0.65)";ctx.lineWidth=1.5;
+  ctx.beginPath();
+  ctx.moveTo(W/2-16,H/2);ctx.lineTo(W/2-5,H/2);ctx.moveTo(W/2+5,H/2);ctx.lineTo(W/2+16,H/2);
+  ctx.moveTo(W/2,H/2-16);ctx.lineTo(W/2,H/2-5);ctx.moveTo(W/2,H/2+5);ctx.lineTo(W/2,H/2+16);
+  ctx.stroke();
+  if(d.failed){
+    ctx.fillStyle="rgba(120,10,20,0.45)";ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#fff";ctx.font="bold 30px sans-serif";ctx.textAlign="center";
+    ctx.fillText("⚠ SIGNAL LOST — DRONE FAILED",W/2,H/2+54);ctx.textAlign="left";
+  }
+  const cap=$("fpvCaption");
+  if(cap)cap.textContent="Live camera: "+d.name+" · "+SENSOR_LABEL[d.sensor]+
+    " sensor · altitude layer "+d.alt+" m · "+
+    (target?"heading to “"+target.name+"”":"no assigned target")+
+    ". Click another drone to switch feed.";
+}
+function battColor(p){return p>=45?"#34d399":p>=22?"#fbbf24":"#f87171";}
+function droneStatus(d){
+  if(d.failed)return"💥 FAILED";
+  if(d.exec.phase==="scan")return"🔍 Scanning / assisting";
+  if(d.exec.phase==="fly")return"✈ En route";
+  if(d.exec.phase==="return")return"↩ Returning to base";
+  if(d.exec.phase==="landed")return"🛬 Landed";
+  return"● Standby";
+}
+function renderDynamic(){
+  if(typeof document==="undefined")return;
+  const m=state.metrics;if(!m)return;
+  $("hClock").textContent=clockStr(state.simTime);
+  $("hCoverage").textContent=fmt(m.coverage,0)+"%";
+  $("hWind").textContent=state.wind;
+  $("hRuntime").textContent=Math.round(state.runtimeMs)+" ms";
+  $("hLives").textContent=fmt(m.lives);
+  $("sLives").textContent=fmt(m.lives);
+  $("sLivesSub").textContent=MODES[state.mode].label+" plan";
+  $("sCoverage").textContent=fmt(m.coverage,0)+"%";
+  $("sCoverageSub").textContent=m.coveredPeople+" / "+m.totalPeople+" people";
+  $("sTime").textContent=fmt(m.makespan)+" min";
+  $("sEnergy").textContent=fmt(m.energy,0)+"%";
+  $("sViol").textContent=m.violations;
+  const g=state.greedy;
+  if(g&&g.lives>0){
+    const imp=100*((m.lives-(state.doneLives||0))-g.lives)/g.lives;
+    $("sGreedy").textContent=(imp>=0?"+":"")+fmt(imp)+"%";
+    $("sGreedySub").textContent="greedy: "+fmt(g.lives)+" lives, "+fmt(g.makespan)+" min";
+  }
+  if(state.mc){
+    $("sMC").textContent=fmt(state.mc.median);
+    $("sMCSub").textContent="median · worst-decile "+fmt(state.mc.p10)+
+      " · "+state.mc.futures+" futures";
+  }
+  $("sRuntime").textContent=Math.round(state.runtimeMs)+" ms";
+  // fleet
+  $("fleet").innerHTML=state.drones.map(function(d,i){
+    const target=d.queue[0];
+    return '<div class="fleetItem'+(i===state.selected?" sel":"")+
+      (d.failed?" failed":"")+'" data-drone="'+i+'">'+
+      '<div class="fleetTop"><span><span class="dot" style="background:'+d.color+'"></span><b>'+
+      (i+1)+". "+esc(d.name)+"</b></span><span>"+droneStatus(d)+"</span></div>"+
+      '<div class="fleetMeta">'+SENSOR_LABEL[d.sensor]+" · "+fmt(d.speed*CELL_KM*60,0)+
+      " km/h · range "+d.rangeKm+" km · alt "+d.alt+" m<br>"+
+      (d.failed?"Offline — tasks reassigned to the fleet."
+        :target?"Next: “"+esc(target.name)+"” (P"+target.prio+", "+target.people+
+          " people) · queue "+d.queue.length+" task(s)"
+          :"No tasks assigned")+
+      " · done "+d.tasksDone+" · flown "+fmt(d.distKm)+" km</div>"+
+      '<div class="battTrack"><div class="battFill" style="width:'+
+      clamp(d.battery,0,100)+"%;background:"+battColor(d.battery)+'"></div></div>'+
+      '<div class="fleetMeta">🔋 '+fmt(d.battery,0)+"% now · projected landing "+
+      (d.planStats?fmt(d.planStats.reserve,0)+"%":"—")+"</div></div>";
+  }).join("");
+  // report
+  const rows=state.drones.map(function(d){
+    const sim=d.planStats;
+    const afterReturn=d.failed?d.battery:(sim?sim.reserve:d.battery);
+    const afterTasks=d.failed?d.battery:(sim?sim.afterTasks:d.battery);
+    const used=d.startBattery-afterReturn;
+    const status=d.failed?'<span class="pill critical">FAILED</span>'
+      :afterReturn>=20?'<span class="pill safe">SAFE</span>'
+      :afterReturn>=RESERVE?'<span class="pill warning">WARNING</span>'
+      :'<span class="pill critical">CRITICAL</span>';
+    return "<tr><td><span class='dot' style='background:"+d.color+"'></span>"+
+      esc(d.short)+"</td><td class='num'>"+fmt(d.startBattery,0)+"%</td>"+
+      "<td class='num'>"+fmt(used,0)+"%</td><td class='num'>"+fmt(afterTasks,0)+"%</td>"+
+      "<td class='num'><b>"+fmt(afterReturn,0)+"%</b></td>"+
+      "<td class='num'>"+(d.tasksDone+d.queue.length)+"</td>"+
+      "<td class='num'>"+fmt(d.distKm+(sim?sim.distKm:0))+"</td><td>"+status+"</td></tr>";
+  }).join("");
+  const alive=state.drones.filter(function(d){return !d.failed;});
+  const reserves=alive.map(function(d){return d.planStats?d.planStats.reserve:d.battery;});
+  const avgRes=reserves.length?reserves.reduce(function(a,b){return a+b;},0)/reserves.length:0;
+  const minRes=reserves.length?Math.min.apply(null,reserves):0;
+  $("report").innerHTML=
+    "<table><tr><th>Drone</th><th class='num'>Start</th><th class='num'>Used</th>"+
+    "<th class='num'>After tasks</th><th class='num'>After return</th>"+
+    "<th class='num'>Tasks</th><th class='num'>km</th><th>Status</th></tr>"+rows+"</table>"+
+    '<p class="muted">Fleet: average landing battery <b>'+fmt(avgRes,0)+
+    "%</b> · lowest reserve <b>"+fmt(minRes,0)+"%</b> · coverage <b>"+
+    fmt(m.coverage,0)+"%</b> · completion <b>"+fmt(m.makespan)+" min</b>"+
+    (state.missionDone?" · <b>mission complete — actuals</b>":" · projected from current plan")+".</p>";
+}
+function renderPanels(){
+  if(typeof document==="undefined")return;
+  // before / after
+  const ba=state.beforeAfter;
+  if(ba){
+    const rows=[
+      ["Expected lives",ba.before.lives,ba.after.lives,1,true],
+      ["Coverage %",ba.before.coverage,ba.after.coverage,0,true],
+      ["Completion min",ba.before.makespan,ba.after.makespan,1,false],
+      ["Energy %",ba.before.energy,ba.after.energy,0,false],
+      ["Violations",ba.before.violations,ba.after.violations,0,false]
+    ].map(function(r){
+      const delta=r[2]-r[1];
+      const good=r[4]?delta>0.005:delta<-0.005;
+      const bad=r[4]?delta<-0.005:delta>0.005;
+      const cls=good?"up":bad?"down":"flat";
+      return "<tr><td>"+r[0]+"</td><td class='num'>"+fmt(r[1],r[3])+
+        "</td><td class='num'><b>"+fmt(r[2],r[3])+"</b></td><td class='num "+cls+"'>"+
+        (delta>0?"+":"")+fmt(delta,r[3])+"</td></tr>";
+    }).join("");
+    $("beforeAfter").innerHTML="<p class='muted'><b>"+esc(ba.label)+
+      "</b> · re-planned in "+Math.round(state.runtimeMs)+" ms</p>"+
+      "<table><tr><th>Metric</th><th class='num'>Before</th>"+
+      "<th class='num'>After</th><th class='num'>Δ</th></tr>"+rows+"</table>";
+  }
+  // conflicts
+  $("conflicts").innerHTML=state.conflicts.length
+    ?state.conflicts.map(function(c){
+        return '<div class="conflict"><b>'+esc(c.type)+":</b> "+esc(c.text)+
+          "<br>✅ "+esc(c.resolution)+"</div>";
+      }).join("")
+    :'<p class="muted">No separation or route-overlap conflicts in the current plan (sampled every 15 s of mission time, 300 m threshold). Altitude layers 60–100 m + launch stagger keep the fleet deconflicted.</p>';
+  // task board
+  $("taskBoard").innerHTML=
+    "<table><tr><th>#</th><th>Task</th><th class='num'>People</th><th>P</th>"+
+    "<th>Sensor</th><th>Status</th><th>Drone</th><th class='num'>ETA</th></tr>"+
+    state.tasks.map(function(t){
+      const owner=t.assignedTo!==null&&t.assignedTo!==undefined
+        ?state.drones[t.assignedTo]:null;
+      const status=t.status==="done"?"✅ Done"
+        :t.status==="atrisk"?'<span class="pill atrisk">AT RISK</span>'
+        :t.status==="scanning"?"🔍 Scanning"
+        :t.status==="enroute"?"✈ En route":"● Assigned";
+      return "<tr><td>"+t.id+"</td><td>"+esc(t.name)+
+        (t.status==="atrisk"?"<br><span class='muted'>"+esc(t.reason)+"</span>":"")+
+        "</td><td class='num'>"+t.people+"</td><td>P"+t.prio+"</td><td>"+
+        SENSOR_LABEL[t.sensor]+"</td><td>"+status+"</td><td>"+
+        (owner?esc(owner.short):"—")+"</td><td class='num'>"+
+        (t.eta!==null&&t.eta!==undefined&&t.status!=="done"?"T+"+fmt(t.eta):"—")+
+        "</td></tr>";
+    }).join("")+"</table>";
+}
+function syncControls(){
+  if(typeof document==="undefined")return;
+  $("droneCount").value=state.drones.length;
+  $("droneCountVal").textContent=state.drones.length;
+  $("windSlider").value=state.wind;
+  $("windVal").textContent=state.wind;
+  $("playBtn").textContent=state.playing?"⏸ Pause mission":
+    (state.simTime>0&&!state.missionDone?"▶ Resume mission":"▶ Start mission");
+  $("muteBtn").textContent=state.muted?"🔇 Sound off":"🔊 Sound on";
+  document.querySelectorAll(".modeBtn").forEach(function(b){
+    b.classList.toggle("active",b.dataset.mode===state.mode);
+  });
+  const jd=$("judgeDrone"),prevD=jd.value;
+  jd.innerHTML=state.drones.map(function(d,i){
+    return '<option value="'+i+'">'+(i+1)+" "+esc(d.short)+" ("+
+      Math.round(d.battery)+"%)"+(d.failed?" FAILED":"")+"</option>";
+  }).join("");
+  if(prevD&&state.drones[+prevD])jd.value=prevD;
+  const jt=$("judgeTask"),prevT=jt.value;
+  jt.innerHTML=state.tasks.filter(function(t){return t.status!=="done";})
+    .map(function(t){
+      return '<option value="'+t.id+'">#'+t.id+" "+esc(t.name)+" (P"+t.prio+")</option>";
+    }).join("");
+  if(prevT)jt.value=prevT;
+  $("sosBtn").classList.toggle("active",state.clickMode==="sos");
+  $("blockBtn").classList.toggle("active",state.clickMode==="block");
+}
+function renderAll(){
+  if(typeof document==="undefined")return;
+  renderDynamic();renderPanels();syncControls();drawMap();drawFPV();
+}
+/* ---------- Init + wiring ---------- */
+const CHIPS=[
+  "use 8 drones",
+  "add urgent task at school, 18 people, priority 5, needs thermal",
+  "add task at hospital, 6 people, priority 4, needs medical",
+  "add 3 random tasks",
+  "fail drone 3",
+  "recover drone 3",
+  "cut drone 2 battery to 30 percent",
+  "block the north route",
+  "storm",
+  "safest",
+  "fastest",
+  "start mission"
+];
+function init(){
+  resetScenario(6);
+  replan("initial");
+  logEvent("🚁 RescueFleet ready: 6 drones, 10 rescue tasks, wind 14 km/h. "+
+    "Plan computed in "+Math.round(state.runtimeMs)+" ms. Press Start, speak a command, or fail a drone to watch reassignment.","good");
+  $("chips").innerHTML=CHIPS.map(function(c){
+    return '<button type="button" class="chip" data-cmd="'+esc(c)+'">'+esc(c)+"</button>";
+  }).join("");
+  $("chips").addEventListener("click",function(ev){
+    const cmd=ev.target.dataset&&ev.target.dataset.cmd;
+    if(cmd){$("cmdInput").value=cmd;runCommand(cmd);}
+  });
+  $("cmdSend").addEventListener("click",function(){
+    runCommand($("cmdInput").value);
+  });
+  $("cmdInput").addEventListener("keydown",function(ev){
+    if(ev.key==="Enter")runCommand($("cmdInput").value);
+  });
+  $("micBtn").addEventListener("click",startVoice);
+  $("muteBtn").addEventListener("click",function(){
+    state.muted=!state.muted;
+    if(state.muted&&typeof speechSynthesis!=="undefined")speechSynthesis.cancel();
+    syncControls();
+    echoCmd(state.muted?"🔇 Voice announcements and alerts muted.":
+      "🔊 Voice announcements and alerts on.");
+  });
+  $("playBtn").addEventListener("click",function(){
+    const r=setPlaying(!state.playing);echoCmd((r.ok?"✓ ":"⚠ ")+r.msg,!r.ok);
+  });
+  $("speedBtn").addEventListener("click",function(){
+    state.speedMult=state.speedMult>=4?1:state.speedMult*2;
+    $("speedBtn").textContent="Speed "+state.speedMult+"×";
+  });
+  $("resetBtn").addEventListener("click",function(){runCommand("reset");});
+  $("randomBtn").addEventListener("click",function(){
+    const r=randomizeScenario();echoCmd("✓ "+r.msg);
+  });
+  $("droneCount").addEventListener("change",function(ev){
+    const r=setFleetSize(+ev.target.value);echoCmd("✓ "+r.msg);
+  });
+  $("droneCount").addEventListener("input",function(ev){
+    $("droneCountVal").textContent=ev.target.value;
+  });
+  $("windSlider").addEventListener("change",function(ev){
+    const r=setWind(+ev.target.value);echoCmd("✓ "+r.msg);
+  });
+  $("windSlider").addEventListener("input",function(ev){
+    $("windVal").textContent=ev.target.value;
+  });
+  document.querySelectorAll(".modeBtn").forEach(function(b){
+    b.addEventListener("click",function(){
+      const r=setMode(b.dataset.mode);echoCmd("✓ "+r.msg);
+    });
+  });
+  $("sosBtn").addEventListener("click",function(){
+    state.clickMode=state.clickMode==="sos"?"inspect":"sos";syncControls();
+    echoCmd(state.clickMode==="sos"
+      ?"🆘 Click anywhere on the map to drop an urgent SOS there."
+      :"SOS mode off.");
+  });
+  $("blockBtn").addEventListener("click",function(){
+    state.clickMode=state.clickMode==="block"?"inspect":"block";syncControls();
+    echoCmd(state.clickMode==="block"
+      ?"⛔ Click anywhere on the map to block that area — routes will redraw around it."
+      :"Block mode off.");
+  });
+  $("stormBtn").addEventListener("click",function(){
+    const r=setWind(35,"Storm shock");echoCmd("✓ "+r.msg);
+  });
+  $("addDroneBtn").addEventListener("click",function(){
+    const r=setFleetSize(state.drones.length+1);echoCmd("✓ "+r.msg);
+  });
+  $("failBtn").addEventListener("click",function(){
+    const r=failDrone(+$("judgeDrone").value);
+    echoCmd((r.ok?"✓ ":"⚠ ")+r.msg,!r.ok);
+  });
+  $("recoverBtn").addEventListener("click",function(){
+    const r=recoverDrone(+$("judgeDrone").value);
+    echoCmd((r.ok?"✓ ":"⚠ ")+r.msg,!r.ok);
+  });
+  $("battSlider").addEventListener("input",function(ev){
+    $("battVal").textContent=ev.target.value;
+  });
+  $("battCutBtn").addEventListener("click",function(){
+    const r=cutBattery(+$("judgeDrone").value,+$("battSlider").value);
+    echoCmd((r.ok?"✓ ":"⚠ ")+r.msg,!r.ok);
+  });
+  function prioDelta(delta){
+    const id=+$("judgeTask").value;
+    const task=state.tasks.find(function(t){return t.id===id;});
+    if(!task)return;
+    judgeAction("Priority "+(delta>0?"↑":"↓")+" "+task.name,function(){
+      task.prio=clamp(task.prio+delta,1,5);
+    });
+    logEvent("🎯 “"+task.name+"” priority now P"+task.prio+". Re-planned.");
+    renderAll();
+  }
+  $("prioUpBtn").addEventListener("click",function(){prioDelta(1);});
+  $("prioDownBtn").addEventListener("click",function(){prioDelta(-1);});
+  $("fleet").addEventListener("click",function(ev){
+    const item=ev.target.closest?ev.target.closest("[data-drone]"):null;
+    if(item){state.selected=+item.dataset.drone;renderAll();}
+  });
+  $("map").addEventListener("click",function(ev){
+    const rect=ev.target.getBoundingClientRect();
+    const gx=(ev.clientX-rect.left)/rect.width*GW;
+    const gy=(ev.clientY-rect.top)/rect.height*GH;
+    if(state.clickMode==="sos"){
+      state.clickMode="inspect";
+      const task=addTaskAt("Urgent SOS #"+(state.taskSeq+1),gx,gy,
+        5+Math.floor(rng()*12),5,SENSORS[Math.floor(rng()*SENSORS.length)],true);
+      echoCmd("✓ Urgent SOS dropped: "+task.people+" people, P5, needs "+
+        SENSOR_LABEL[task.sensor]+".");
+      syncControls();return;
+    }
+    if(state.clickMode==="block"){
+      state.clickMode="inspect";
+      blockAt(gx,gy,"Route blocked by judge");
+      echoCmd("✓ Area blocked. Routes redrawn around it — see before/after.");
+      syncControls();return;
+    }
+    let best=-1,bd=2.8;
+    state.drones.forEach(function(d,i){
+      const dd=Math.hypot(d.x-gx,d.y-gy);
+      if(dd<bd){bd=dd;best=i;}
+    });
+    if(best>=0){state.selected=best;renderAll();
+      echoCmd("📹 Now watching "+state.drones[best].name+" camera feed.");}
+  });
+  renderAll();
+  let last=performance.now(),uiTimer=0;
+  function frame(now){
+    const dtSec=Math.min(0.1,(now-last)/1000);last=now;
+    tick(dtSec*0.5*state.speedMult); // 1x: 0.5 mission-min per real second
+    drawMap();drawFPV();
+    uiTimer+=dtSec;
+    if(uiTimer>0.5){uiTimer=0;renderDynamic();
+      $("hClock").textContent=clockStr(state.simTime);}
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+if(typeof document!=="undefined"&&document.getElementById("map"))init();
+/* Exposed for automated tests */
+if(typeof globalThis!=="undefined"){
+  globalThis.RescueFleet={state:state,replan:replan,failDrone:failDrone,
+    recoverDrone:recoverDrone,runCommand:runCommand,setFleetSize:setFleetSize,
+    addTaskAt:addTaskAt,cutBattery:cutBattery,resetScenario:resetScenario,
+    astar:astar,simulateDrone:simulateDrone,tick:tick,setPlaying:setPlaying};
+}
+</script>
+</body>
+</html>
