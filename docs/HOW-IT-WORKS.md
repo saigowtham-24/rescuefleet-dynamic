@@ -1,11 +1,14 @@
 # RescueFleet Dynamic — How It Works (Step-by-Step Guide)
 Live: https://saigowtham-24.github.io/rescuefleet-dynamic/
+2D planner: https://saigowtham-24.github.io/rescuefleet-dynamic/2d.html
+3D city view: https://saigowtham-24.github.io/rescuefleet-dynamic/3d.html
+Drone-camera video: https://saigowtham-24.github.io/rescuefleet-dynamic/video.html
 Repo: https://github.com/saigowtham-24/rescuefleet-dynamic
 
-## 1. The problem in one line
+## 1. The challenge in one line
 After a flood, many locations need help and a few different drones must be assigned to them. The system must decide **which drone → which task → in what order → by which route**, balancing coverage, completion time, battery, safety distance and priority — and re-plan instantly when conditions change.
 
-## 2. Requirements (PS3) and where each is handled
+## 2. Requirements and provided limitations and where each is handled
 1. Virtual 2D/grid environment → 64×42 grid flood map on canvas, no hardware.
 2. Drones, tasks, battery, no-fly zones, priorities → fleet panel, task board, battery bars, red zones, P1–P5.
 3. Real assignment + routing → A* routing + genetic algorithm + local search.

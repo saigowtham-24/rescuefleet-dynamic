@@ -54,7 +54,11 @@ input[type=range]{accent-color:var(--accent)}
 select{background:#061527;color:var(--text);border:1px solid var(--line);
   border-radius:8px;padding:6px}
 #mapWrap{position:relative}
-#map{width:100%;height:auto;display:block;border-radius:10px;background:#0a2a44;cursor:crosshair}
+#map,#city3d{width:100%;height:auto;display:block;border-radius:10px;background:#0a2a44;cursor:crosshair}
+#city3d{display:none;background:#0b2745}
+.viewToggle{display:flex;gap:8px;margin-bottom:8px}
+.viewToggle .btn{flex:1;font-weight:700}
+.fpvHighlight{outline:3px solid var(--accent);box-shadow:0 0 22px rgba(34,211,238,.55)}
 #mapHint{font-size:12px;color:var(--muted);margin-top:6px}
 .scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px}
 .score{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
@@ -187,7 +191,11 @@ footer{padding:8px 16px 20px;color:var(--muted);font-size:12px;text-align:center
   <section>
     <div class="panel">
       <h2>🗺 Live mission map — one engine drives every view</h2>
-      <div id="mapWrap"><canvas id="map" width="1024" height="672"></canvas></div>
+      <div class="viewToggle" role="group" aria-label="Map view">
+        <button class="btn active" id="view2dBtn" type="button">🗺 2D Map</button>
+        <button class="btn" id="view3dBtn" type="button">🏙 3D City</button>
+      </div>
+      <div id="mapWrap"><canvas id="map" width="1024" height="672"></canvas><canvas id="city3d" width="1024" height="672"></canvas></div>
       <div id="mapHint">Click a drone to watch its camera · 🆘 mode: click map to drop an urgent SOS · ⛔ mode: click map to block that area. Red zones = no-fly. Numbers on pins = people waiting.</div>
     </div>
 
@@ -223,7 +231,7 @@ footer{padding:8px 16px 20px;color:var(--muted);font-size:12px;text-align:center
 
   <!-- RIGHT: FPV + fleet + report -->
   <section>
-    <div class="panel">
+    <div class="panel" id="fpvPanel">
       <h2>📹 Drone camera (live video feed)</h2>
       <canvas id="fpv" width="640" height="400"></canvas>
       <div class="muted" id="fpvCaption" style="margin-top:6px">Select a drone to view its camera.</div>
@@ -241,7 +249,7 @@ footer{padding:8px 16px 20px;color:var(--muted);font-size:12px;text-align:center
     </div>
   </section>
 </main>
-<footer>RescueFleet Dynamic · Problem Statement 3 · A* routing + genetic multi-objective optimizer vs greedy baseline · Works offline; voice recognition needs Chrome + mic (typed commands always work).</footer>
+<footer>RescueFleet Dynamic · Multi-Objective Autonomous Drone Fleet Mission Planning Simulator · A* routing + genetic multi-objective optimizer vs greedy baseline · Works offline; voice recognition needs Chrome + mic (typed commands always work).</footer>
 
 <script>
 "use strict";
@@ -281,7 +289,8 @@ const state={
   playing:false,speedMult:1,simTime:0,selected:0,clickMode:"inspect",
   metrics:null,greedy:null,mc:null,conflicts:[],runtimeMs:0,
   beforeAfter:null,log:[],muted:false,blockVersion:0,taskSeq:0,
-  missionDone:false,peopleRescued:0
+  missionDone:false,peopleRescued:0,viewMode:"2d",videoFocus:false,
+  proj3d:null,droneScreen3d:[]
 };
 const pathCache=new Map();
 
@@ -1376,6 +1385,186 @@ function drawMap(){
     ctx.fillText(d.short+" "+Math.round(d.battery)+"%",px,py-16);ctx.textAlign="left";
   });
 }
+/* ---------- 3D city view (same live state as the 2D map) ---------- */
+function setViewMode(mode){
+  state.viewMode=(mode==="3d")?"3d":"2d";
+  if(typeof document==="undefined")return state.viewMode;
+  const m=$("map"),c=$("city3d"),b2=$("view2dBtn"),b3=$("view3dBtn"),hint=$("mapHint");
+  if(m&&m.style)m.style.display=state.viewMode==="3d"?"none":"block";
+  if(c&&c.style)c.style.display=state.viewMode==="3d"?"block":"none";
+  if(b2&&b2.classList)b2.classList.toggle("active",state.viewMode==="2d");
+  if(b3&&b3.classList)b3.classList.toggle("active",state.viewMode==="3d");
+  if(hint)hint.textContent=state.viewMode==="3d"
+    ?"3D city — same live mission as the 2D map: flooded blocks, no-fly volumes, altitude layers, routes and failures update together. Click a drone to watch its camera."
+    :"Click a drone to watch its camera · 🆘 mode: click map to drop an urgent SOS · ⛔ mode: click map to block that area. Red zones = no-fly. Numbers on pins = people waiting.";
+  if(state.viewMode==="3d")drawCity3D();else drawMap();
+  return state.viewMode;
+}
+function drawCurrentView(){if(state.viewMode==="3d")drawCity3D();else drawMap();}
+function drawCity3D(){
+  const cv=$("city3d");if(!cv||!cv.getContext)return;
+  const ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
+  const scale=Math.min(W/104,H/60);
+  const ox=W/2-((GW-GH)/2)*0.866*scale, oy=(H-((GW+GH)/2)*scale)/2+8;
+  state.proj3d={scale:scale,ox:ox,oy:oy,W:W,H:H};
+  function iso(x,y,z){z=z||0;return{x:ox+(x-y)*0.866*scale,y:oy+(x+y)*0.5*scale-z*scale};}
+  function poly(pts,fill,stroke,lw){
+    ctx.beginPath();pts.forEach(function(p,i){if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);});
+    ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}
+    if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw||1;ctx.stroke();}
+  }
+  function box(x,y,w,h,height,top,left,right,stroke){
+    const a=iso(x,y,0),b=iso(x+w,y,0),c=iso(x+w,y+h,0),d=iso(x,y+h,0);
+    const at=iso(x,y,height),bt=iso(x+w,y,height),ct=iso(x+w,y+h,height),dt=iso(x,y+h,height);
+    poly([d,c,ct,dt],left,stroke);          // south-west face
+    poly([b,c,ct,bt],right,stroke);         // south-east face
+    poly([at,bt,ct,dt],top,stroke);         // roof
+    return ct;
+  }
+  function cylinder(cx,cy,r,height,fill,stroke,label,labelColor){
+    const N=22,bot=[],top=[];
+    for(let i=0;i<N;i++){const a=i/N*Math.PI*2;
+      bot.push(iso(cx+Math.cos(a)*r,cy+Math.sin(a)*r,0));
+      top.push(iso(cx+Math.cos(a)*r,cy+Math.sin(a)*r,height));}
+    ctx.beginPath();
+    bot.forEach(function(p,i){if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);});
+    ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+    for(let i=0;i<N;i+=3){ctx.beginPath();ctx.moveTo(bot[i].x,bot[i].y);
+      ctx.lineTo(top[i].x,top[i].y);ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
+    poly(top,fill,stroke,2);
+    if(label){const p=iso(cx,cy,height);ctx.fillStyle=labelColor||"#fecaca";
+      ctx.font="bold 12px sans-serif";ctx.textAlign="center";
+      ctx.fillText(label,p.x,p.y-8);ctx.textAlign="left";}
+  }
+  // sky + flood plane
+  const sky=ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,"#0b2745");sky.addColorStop(0.45,"#0d3355");sky.addColorStop(1,"#071a2e");
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  poly([iso(0,0),iso(GW,0),iso(GW,GH),iso(0,GH)],"#14507e","rgba(125,211,252,0.55)",2);
+  floodBlobs.forEach(function(b){
+    const p=iso(b.x,b.y,0.02);
+    ctx.beginPath();ctx.ellipse(p.x,p.y,b.r*scale*0.95,b.r*scale*0.48,-0.5,0,Math.PI*2);
+    ctx.fillStyle="rgba(96,190,245,"+(b.a+0.12)+")";ctx.fill();
+  });
+  ctx.strokeStyle="rgba(160,215,255,0.16)";ctx.lineWidth=1;
+  for(let x=0;x<=GW;x+=8){const a=iso(x,0),b=iso(x,GH);
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+  for(let y=0;y<=GH;y+=7){const a=iso(0,y),b=iso(GW,y);
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+  // buildings, painter's order (far to near)
+  const blocks=cityBlocks.slice().sort(function(a,b){return (a.x+a.y)-(b.x+b.y);});
+  blocks.forEach(function(b){
+    const s=b.shade;
+    box(b.x,b.y,b.w,b.h,b.height,
+      "rgb("+Math.floor(88+s*60)+","+Math.floor(118+s*55)+","+Math.floor(150+s*55)+")",
+      "rgb("+Math.floor(34+s*30)+","+Math.floor(58+s*30)+","+Math.floor(88+s*35)+")",
+      "rgb("+Math.floor(52+s*38)+","+Math.floor(80+s*38)+","+Math.floor(112+s*40)+")",
+      "rgba(10,30,50,0.35)");
+  });
+  // no-fly volumes + judge blocks
+  state.zones.forEach(function(z){
+    if(z.type==="rect"){
+      box(z.x,z.y,z.w,z.h,6,"rgba(220,38,38,0.20)","rgba(220,38,38,0.14)",
+        "rgba(220,38,38,0.18)","rgba(248,113,113,0.85)");
+      const p=iso(z.x+z.w/2,z.y+z.h/2,6);
+      ctx.fillStyle="#fca5a5";ctx.font="bold 11.5px sans-serif";ctx.textAlign="center";
+      ctx.fillText(z.label,p.x,p.y-8);ctx.textAlign="left";
+    }else{
+      cylinder(z.x,z.y,z.r,6,"rgba(220,38,38,0.16)","rgba(248,113,113,0.8)",z.label);
+    }
+  });
+  state.blocks.forEach(function(b){
+    cylinder(b.x,b.y,b.r,5,"rgba(249,115,22,0.22)","rgba(251,146,60,0.95)",
+      "⛔ BLOCKED","#fed7aa");
+  });
+  // base pad + tower
+  box(BASE.x-2.2,BASE.y-2.2,4.4,4.4,0.35,"#164e63","#0c3448","#12506b","#22d3ee");
+  box(BASE.x-0.7,BASE.y-0.7,1.4,1.4,2.4,"#e2e8f0","#94a3b8","#cbd5e1","#22d3ee");
+  const bp=iso(BASE.x,BASE.y,2.4);
+  ctx.fillStyle="#e8f2fc";ctx.font="bold 13px sans-serif";ctx.textAlign="center";
+  ctx.fillText("⌂ BASE",bp.x,bp.y-10);ctx.textAlign="left";
+  // routes in 3D at each drone's altitude layer
+  state.drones.forEach(function(d){
+    if(d.failed||!d.queue.length)return;
+    const z=3+(d.alt-60)/10*0.55;
+    ctx.strokeStyle=d.color;ctx.lineWidth=2.6;ctx.globalAlpha=0.9;ctx.setLineDash([7,5]);
+    ctx.beginPath();
+    let pos={x:d.x,y:d.y},p0=iso(pos.x,pos.y,z);ctx.moveTo(p0.x,p0.y);
+    d.queue.forEach(function(t){
+      astar(pos.x,pos.y,t.x,t.y).points.forEach(function(p){
+        const q=iso(p.x,p.y,z);ctx.lineTo(q.x,q.y);});
+      pos={x:t.x,y:t.y};
+    });
+    astar(pos.x,pos.y,BASE.x,BASE.y).points.forEach(function(p){
+      const q=iso(p.x,p.y,z);ctx.lineTo(q.x,q.y);});
+    ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+  });
+  // task markers
+  const pulse=1+0.2*Math.sin(Date.now()/280);
+  state.tasks.forEach(function(t){
+    const prioColor=["#94a3b8","#38bdf8","#34d399","#fbbf24","#fb923c","#ef4444"][t.prio];
+    const g=iso(t.x,t.y,0),top=iso(t.x,t.y,2.3);
+    ctx.strokeStyle=t.status==="done"?"#22c55e":prioColor;ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(g.x,g.y);ctx.lineTo(top.x,top.y);ctx.stroke();
+    ctx.beginPath();ctx.ellipse(g.x,g.y,13*pulse,6.5*pulse,0,0,Math.PI*2);
+    ctx.strokeStyle=t.status==="atrisk"?"#ef4444":prioColor;ctx.lineWidth=2;ctx.stroke();
+    ctx.beginPath();ctx.arc(top.x,top.y,t.status==="done"?10:13,0,Math.PI*2);
+    ctx.fillStyle=t.status==="done"?"#14532d":prioColor;ctx.fill();
+    ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle="#fff";ctx.font="bold 12px sans-serif";ctx.textAlign="center";
+    ctx.fillText(t.status==="done"?"✓":String(t.people),top.x,top.y+4);
+    ctx.font="bold 10.5px sans-serif";ctx.fillStyle="rgba(232,242,252,0.95)";
+    ctx.fillText("#"+t.id+" P"+t.prio+(t.status==="atrisk"?" AT RISK":""),top.x,top.y-19);
+    ctx.textAlign="left";
+  });
+  // drones at altitude, with shadow + drop-line
+  state.droneScreen3d=[];
+  const order=state.drones.map(function(d,i){return i;})
+    .sort(function(a,b){return (state.drones[a].x+state.drones[a].y)-
+      (state.drones[b].x+state.drones[b].y);});
+  order.forEach(function(i){
+    const d=state.drones[i];
+    const z=d.failed?0.7:3+(d.alt-60)/10*0.55;
+    const g=iso(d.x,d.y,0),p=iso(d.x,d.y,z);
+    state.droneScreen3d[i]={x:p.x,y:p.y};
+    ctx.beginPath();ctx.ellipse(g.x,g.y,15,7,0,0,Math.PI*2);
+    ctx.fillStyle="rgba(0,0,0,0.38)";ctx.fill();
+    ctx.strokeStyle=d.failed?"rgba(248,113,113,0.8)":"rgba(232,242,252,0.45)";
+    ctx.setLineDash([4,4]);ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(g.x,g.y);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.setLineDash([]);
+    if(i===state.selected){
+      ctx.beginPath();ctx.arc(p.x,p.y,24,0,Math.PI*2);
+      ctx.strokeStyle="#fff";ctx.lineWidth=2.5;ctx.stroke();
+    }
+    const spin=Date.now()/45+i*1.7,arm=15;
+    ctx.strokeStyle=d.failed?"#64748b":d.color;ctx.lineWidth=3;
+    [[-1,-0.55],[1,-0.55],[-1,0.55],[1,0.55]].forEach(function(o,k){
+      const rx=p.x+o[0]*arm,ry=p.y+o[1]*arm*0.72;
+      ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(rx,ry);ctx.stroke();
+      ctx.beginPath();ctx.ellipse(rx,ry,8.5,3.6,spin+k,0,Math.PI*2);
+      ctx.strokeStyle=d.failed?"#475569":"rgba(232,242,252,0.85)";ctx.lineWidth=2;ctx.stroke();
+      ctx.strokeStyle=d.failed?"#64748b":d.color;ctx.lineWidth=3;
+    });
+    ctx.beginPath();ctx.ellipse(p.x,p.y,12,7.5,0,0,Math.PI*2);
+    ctx.fillStyle=d.failed?"#64748b":d.color;ctx.fill();
+    ctx.strokeStyle="#0b1c30";ctx.lineWidth=1.5;ctx.stroke();
+    const hx=p.x+Math.cos(d.heading)*15,hy=p.y+Math.sin(d.heading)*8;
+    ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(hx,hy);
+    ctx.strokeStyle="#fff";ctx.lineWidth=2.5;ctx.stroke();
+    if(d.failed){
+      ctx.strokeStyle="#ef4444";ctx.lineWidth=3.5;
+      ctx.beginPath();ctx.moveTo(p.x-11,p.y-11);ctx.lineTo(p.x+11,p.y+11);
+      ctx.moveTo(p.x+11,p.y-11);ctx.lineTo(p.x-11,p.y+11);ctx.stroke();
+    }
+    ctx.fillStyle="#fff";ctx.font="bold 12px sans-serif";ctx.textAlign="center";
+    ctx.fillText(d.short+" "+Math.round(d.battery)+"%"+(d.failed?" FAILED":""),p.x,p.y-30);
+    ctx.textAlign="left";
+  });
+  ctx.fillStyle="rgba(4,20,36,0.62)";ctx.fillRect(0,0,W,40);
+  ctx.fillStyle="#e8f2fc";ctx.font="bold 15px sans-serif";
+  ctx.fillText("🏙 3D CITY · flooded grid · altitude layers 60–100 m · wind "+
+    state.wind+" km/h · T+"+clockStr(state.simTime),14,26);
+}
 function drawFPV(){
   const cv=$("fpv");if(!cv)return;
   const ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
@@ -1633,7 +1822,7 @@ function syncControls(){
 }
 function renderAll(){
   if(typeof document==="undefined")return;
-  renderDynamic();renderPanels();syncControls();drawMap();drawFPV();
+  renderDynamic();renderPanels();syncControls();drawCurrentView();drawFPV();
 }
 /* ---------- Init + wiring ---------- */
 const CHIPS=[
@@ -1753,6 +1942,37 @@ function init(){
     const item=ev.target.closest?ev.target.closest("[data-drone]"):null;
     if(item){state.selected=+item.dataset.drone;renderAll();}
   });
+  $("view2dBtn").addEventListener("click",function(){setViewMode("2d");});
+  $("view3dBtn").addEventListener("click",function(){setViewMode("3d");});
+  $("city3d").addEventListener("click",function(ev){
+    const cv=$("city3d"),rect=cv.getBoundingClientRect();
+    const px=(ev.clientX-rect.left)/rect.width*cv.width;
+    const py=(ev.clientY-rect.top)/rect.height*cv.height;
+    if(state.clickMode==="sos"||state.clickMode==="block"){
+      const pr=state.proj3d;if(!pr)return;
+      const u=(px-pr.ox)/(0.866*pr.scale),v=(py-pr.oy)/(0.5*pr.scale);
+      const gx=clamp((u+v)/2,0,GW),gy=clamp((v-u)/2,0,GH);
+      const mode=state.clickMode;state.clickMode="inspect";
+      if(mode==="sos"){
+        const task=addTaskAt("Urgent SOS #"+(state.taskSeq+1),gx,gy,
+          5+Math.floor(rng()*12),5,SENSORS[Math.floor(rng()*SENSORS.length)],true);
+        echoCmd("✓ Urgent SOS dropped: "+task.people+" people, P5, needs "+
+          SENSOR_LABEL[task.sensor]+".");
+      }else{
+        blockAt(gx,gy,"Route blocked by judge");
+        echoCmd("✓ Area blocked. Routes redrawn around it — see before/after.");
+      }
+      syncControls();return;
+    }
+    let best=-1,bd=42;
+    state.droneScreen3d.forEach(function(p,i){
+      if(!p)return;
+      const dd=Math.hypot(p.x-px,p.y-py);
+      if(dd<bd){bd=dd;best=i;}
+    });
+    if(best>=0){state.selected=best;renderAll();
+      echoCmd("📹 Now watching "+state.drones[best].name+" camera feed.");}
+  });
   $("map").addEventListener("click",function(ev){
     const rect=ev.target.getBoundingClientRect();
     const gx=(ev.clientX-rect.left)/rect.width*GW;
@@ -1779,12 +1999,32 @@ function init(){
     if(best>=0){state.selected=best;renderAll();
       echoCmd("📹 Now watching "+state.drones[best].name+" camera feed.");}
   });
+  // Entry links: ?view=3d / ?view=2d open that view; ?video=1 focuses FPV.
+  try{
+    const params=new URLSearchParams(
+      (typeof location!=="undefined"&&location.search)||"");
+    if(params.get("view")==="3d")setViewMode("3d");
+    else if(params.get("view")==="2d")setViewMode("2d");
+    if(params.get("video")==="1"){
+      state.videoFocus=true;state.selected=0;setPlaying(true);
+    }
+  }catch(e){/* URL params are optional */}
   renderAll();
+  if(state.videoFocus){
+    const panel=$("fpvPanel");
+    if(panel){
+      if(panel.classList)panel.classList.add("fpvHighlight");
+      if(panel.scrollIntoView)panel.scrollIntoView({behavior:"smooth",block:"center"});
+    }
+    echoCmd("📹 Drone-camera video running — watching "+
+      (state.drones[0]?state.drones[0].name:"first drone")+
+      ". Click any drone to switch feed.");
+  }
   let last=performance.now(),uiTimer=0;
   function frame(now){
     const dtSec=Math.min(0.1,(now-last)/1000);last=now;
     tick(dtSec*0.5*state.speedMult); // 1x: 0.5 mission-min per real second
-    drawMap();drawFPV();
+    drawCurrentView();drawFPV();
     uiTimer+=dtSec;
     if(uiTimer>0.5){uiTimer=0;renderDynamic();
       $("hClock").textContent=clockStr(state.simTime);}
@@ -1798,7 +2038,8 @@ if(typeof globalThis!=="undefined"){
   globalThis.RescueFleet={state:state,replan:replan,failDrone:failDrone,
     recoverDrone:recoverDrone,runCommand:runCommand,setFleetSize:setFleetSize,
     addTaskAt:addTaskAt,cutBattery:cutBattery,resetScenario:resetScenario,
-    astar:astar,simulateDrone:simulateDrone,tick:tick,setPlaying:setPlaying};
+    astar:astar,simulateDrone:simulateDrone,tick:tick,setPlaying:setPlaying,
+    drawCity3D:drawCity3D,drawMap:drawMap,setViewMode:setViewMode};
 }
 </script>
 </body>

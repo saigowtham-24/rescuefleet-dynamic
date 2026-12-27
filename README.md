@@ -1,6 +1,6 @@
 # RescueFleet Dynamic — Drone Fleet Mission Planning Simulator
 
-**Problem Statement 3 (05/13): Multi-Objective Autonomous Drone Fleet Mission Planning Simulator**
+**Multi-Objective Autonomous Drone Fleet Mission Planning Simulator**
 
 After a flood, a heterogeneous drone fleet must assess and assist people at many
 locations. RescueFleet Dynamic assigns drones to tasks and routes them while
@@ -13,14 +13,25 @@ drones with a plain-language explanation**.
 > "We don't send the nearest drone. And when one fails, the fleet heals itself
 > in under a second."
 
-Everything runs from **one shared simulation state**: the 2D map, the drone
-camera (FPV video) panel, fleet panel, scores, conflicts, task board and
+## Live links (public — anyone can access, no login)
+- **Main command center:** https://saigowtham-24.github.io/rescuefleet-dynamic/
+- **2D planner:** https://saigowtham-24.github.io/rescuefleet-dynamic/2d.html
+- **3D city view:** https://saigowtham-24.github.io/rescuefleet-dynamic/3d.html
+- **Drone-camera video:** https://saigowtham-24.github.io/rescuefleet-dynamic/video.html
+
+The 2D map, 3D flooded-city view and drone-camera video are three views of
+the **same live mission** — switch with the 2D Map / 3D City toggle, or open
+a direct link above. A task added, route blocked or drone failed in any view
+updates every view together.
+
+Everything runs from **one shared simulation state**: the 2D map, the 3D
+city view, the drone camera (FPV video) panel, fleet panel, scores, conflicts, task board and
 battery report always agree, because they all render the same state. No
 backend, no build step, no API keys, no external dependencies — it works
 offline and on GitHub Pages. (Voice *recognition* is the only feature that
 needs Chrome + microphone + internet; typed commands do everything voice does.)
 
-## Problem → previous systems → how this overcomes them
+## Challenge → previous systems → how this overcomes them
 Manual/nearest-drone dispatch ignores sensor match, battery reserve and
 priority decay; static pre-planned routes break when conditions change; and
 our previous team version, despite a strong 2D planner brain, had a separate
@@ -31,7 +42,7 @@ overcomes each: one shared live state for map/video/scores, user-commanded
 fleet (3–12), voice + prompt + click input with spoken feedback, live
 mid-mission failure reassignment with explanations, battery as a hard
 constraint with a completion report, and before→after proof for every judge
-change. Full analysis: [docs/PROBLEM-AND-PREVIOUS-SYSTEMS.md](docs/PROBLEM-AND-PREVIOUS-SYSTEMS.md).
+change. Full analysis: [docs/PREVIOUS-SYSTEMS.md](docs/PREVIOUS-SYSTEMS.md).
 
 ## Is a backend required?
 **No.** This is a fully virtual simulator; the whole optimisation runs in
@@ -42,13 +53,26 @@ persistence, real video, or city-scale optimisation — the future stack
 (Node/FastAPI + WebSockets + MQTT + Postgres) and migration path are in
 [docs/ARCHITECTURE-AND-BACKEND.md](docs/ARCHITECTURE-AND-BACKEND.md).
 
+## Provided limitations
+The organisers' nine limitations — virtual grid environment; drones/tasks/
+battery/no-fly/priorities; real assignment + routing method; judge-triggered
+re-planning; routes/assignments/conflicts/scores with plan comparison;
+heterogeneous drones used in decisions; greedy baseline comparison; conflict
+detection with resolutions; reported interactive runtime — are each addressed
+and demonstrable live. Full point-by-point mapping:
+[docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+
 ## Repository structure
 ```
-index.html        the entire app (inline CSS/JS, zero dependencies)
+index.html        the entire app (2D map + 3D city + FPV video, inline CSS/JS, zero dependencies)
+2d.html           public entry page → opens the app in 2D planner view
+3d.html           public entry page → opens the app in 3D city view
+video.html        public entry page → opens the app on the drone-camera video
 README.md         this file
-REQUIREMENTS.md   functional/non-functional requirements + PS3 traceability
+REQUIREMENTS.md   functional/non-functional requirements + limitations traceability
 docs/
-  PROBLEM-AND-PREVIOUS-SYSTEMS.md  problem, prior approaches, how we overcome them
+  LIMITATIONS.md                   provided limitations 01–09, each addressed
+  PREVIOUS-SYSTEMS.md              prior approaches, how we overcome them
   HOW-IT-WORKS.md                  step-by-step inputs, pipeline, failure flow
   ARCHITECTURE-AND-BACKEND.md      architecture + backend decision/future stack
   FEATURE-PLAN.md                  full feature plan
@@ -57,13 +81,16 @@ docs/
 
 ## Run it
 
-- **Live:** open the GitHub Pages URL for this repo (see Deploy below).
+- **Live:** open any public link above (main / 2D / 3D / video).
 - **Locally:** open `index.html` in any modern browser, or serve the folder:
-  `python3 -m http.server 8000` then visit `http://localhost:8000`.
+  `python3 -m http.server 8000` then visit `http://localhost:8000`
+  (add `?view=3d` for the 3D city, `?video=1` for the camera feed, or open
+  `2d.html` / `3d.html` / `video.html`).
 
 ## Deploy on GitHub Pages
 
-1. Push this folder's contents (`index.html`, `README.md`) to a GitHub repo,
+1. Push this folder's contents (`index.html`, `2d.html`, `3d.html`,
+   `video.html`, `README.md`, `REQUIREMENTS.md`, `docs/`) to a GitHub repo,
    e.g. `rescuefleet-dynamic`, on the `main` branch.
 2. Repo → **Settings → Pages → Build and deployment → Source: Deploy from a
    branch → Branch: `main` / `(root)` → Save.**
@@ -119,7 +146,7 @@ base**, tasks done, km flown, and SAFE / WARNING / CRITICAL status, plus fleet
 average and lowest reserve. Battery is a hard planning constraint: no drone is
 assigned work it cannot finish and still land with the 8% reserve.
 
-## How PS3 requirements are covered
+## How the provided limitations are addressed
 
 | # | Requirement | Implementation |
 |---|---|---|
@@ -188,5 +215,9 @@ assigned work it cannot finish and still land with the 8% reserve.
 
 ## Files
 
-- `index.html` — the entire app (inline CSS/JS, zero dependencies).
-- `README.md` — this file.
+- `index.html` — the entire app: 2D planner + 3D city view + drone-camera
+  video, one shared state (inline CSS/JS, zero dependencies).
+- `2d.html` / `3d.html` / `video.html` — public entry pages that open the app
+  in the 2D, 3D and video views respectively.
+- `README.md` — this file. `REQUIREMENTS.md` and `docs/` — requirements,
+  provided limitations, architecture, how-it-works, demo and judge Q&A.

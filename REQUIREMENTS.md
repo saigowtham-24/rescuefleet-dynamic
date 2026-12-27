@@ -12,7 +12,13 @@
   There is intentionally **no `requirements.txt` / `package.json`** — the
   app is a single dependency-free `index.html` (see
   `docs/ARCHITECTURE-AND-BACKEND.md` for when that would change).
-- Local run: open `index.html`, or `python3 -m http.server 8000`.
+- Local run: open `index.html`, or `python3 -m http.server 8000`
+  (`2d.html` / `3d.html` / `video.html` open the 2D, 3D and video views).
+- Public live links (anyone can access): main
+  https://saigowtham-24.github.io/rescuefleet-dynamic/ · 2D
+  https://saigowtham-24.github.io/rescuefleet-dynamic/2d.html · 3D
+  https://saigowtham-24.github.io/rescuefleet-dynamic/3d.html · video
+  https://saigowtham-24.github.io/rescuefleet-dynamic/video.html
 - Deploy: GitHub Pages, deploy from branch `main` / `(root)`.
 
 ## Functional requirements
@@ -50,10 +56,10 @@
   requests, so venue internet failure does not kill the demo.
 - Readable at demo distance: large numbers, colour = status, plain words.
 
-## PS3 traceability
-| PS3 # | Requirement | Where |
+## limitations traceability
+| # | Requirement | Where |
 |---|---|---|
-| 01 | Virtual 2D/grid, no hardware | `index.html` canvas grid; docs/ARCHITECTURE-AND-BACKEND.md |
+| 01 | Virtual 2D/grid, no hardware | `index.html` 2D grid + 3D city + video; docs/LIMITATIONS.md |
 | 02 | Drones/tasks/battery/zones/priorities | Fleet + task panels, battery model, zones |
 | 03 | Real assignment + routing | A* + genetic + local search (README algorithms) |
 | 04 | Judge changes + re-plan | Command bar, judge controls, before/after |

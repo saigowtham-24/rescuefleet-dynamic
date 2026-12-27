@@ -1,6 +1,9 @@
 # Demo Script and Judge Q&A
 
 Live: https://saigowtham-24.github.io/rescuefleet-dynamic/
+2D planner: https://saigowtham-24.github.io/rescuefleet-dynamic/2d.html
+3D city view: https://saigowtham-24.github.io/rescuefleet-dynamic/3d.html
+Drone-camera video: https://saigowtham-24.github.io/rescuefleet-dynamic/video.html
 
 ## 3-minute demo
 1. Say/type **"use 6 drones"**, press **▶ Start mission**. Point at planner

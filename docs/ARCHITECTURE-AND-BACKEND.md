@@ -1,12 +1,13 @@
 # Architecture and Backend Decision
 
 ## Short answer
-**No backend is required for this problem statement, and none is used.**
-RescueFleet Dynamic is a fully virtual simulator (PS3 requirement 01: no
+**No backend is required for this simulator, and none is used.**
+RescueFleet Dynamic is a fully virtual simulator (provided limitation 01: no
 physical drone, IoT device or hardware integration). Everything — state,
 A* routing, genetic optimizer, greedy baseline, Monte Carlo, conflict
 detection, command parsing, voice in/out, FPV rendering — runs in the
-browser from a single `index.html` with zero external dependencies. It is
+browser from a single `index.html` (2D map + 3D city view + drone-camera
+video, one shared state) with zero external dependencies. It is
 deployed as a static site on GitHub Pages and works offline after load
 (voice recognition is the only feature needing Chrome + mic + internet).
 
@@ -37,10 +38,13 @@ Clicks ─┘        (echo/errors)   (drones/tasks/zones/     A* · Genetic+loca
 ```
 Repository layout:
 ```
-index.html        the entire app (inline CSS/JS, zero dependencies)
-README.md         overview, coverage table, algorithms, demo script
-REQUIREMENTS.md   functional/non-functional + PS3 traceability
-docs/             problem & previous systems, how it works,
+index.html        the entire app: 2D + 3D + video (inline CSS/JS, zero dependencies)
+2d.html           public entry page -> app in 2D planner view
+3d.html           public entry page -> app in 3D city view
+video.html        public entry page -> app on drone-camera video
+README.md         overview, live links, limitations summary, algorithms, demo
+REQUIREMENTS.md   functional/non-functional + limitations traceability
+docs/             provided limitations, previous systems, how it works,
                   architecture & backend, feature plan, demo & judge Q&A
 ```
 

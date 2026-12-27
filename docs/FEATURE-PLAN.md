@@ -1,5 +1,5 @@
 # RescueFleet Dynamic — Full Feature Plan
-### Problem Statement 3 (05/13): Multi-Objective Autonomous Drone Fleet Mission Planning Simulator
+### Multi-Objective Autonomous Drone Fleet Mission Planning Simulator
 
 **One-line idea:** One live simulation engine drives the 2D map, 3D view, drone-camera video, scores and voice announcements — so when a judge changes anything (by voice, prompt, or click), every screen updates together and the fleet visibly re-plans.
 
@@ -31,7 +31,7 @@
 
 Rule: **no screen keeps its own copy of drones/tasks.** Every view renders from the same state. This single rule fixes the "static" feeling.
 
-Tech: plain HTML/CSS/JS, Canvas for 2D, Three.js for 3D, Web Speech API for voice in/out, Web Audio for alert sounds. No backend, no API keys, works on GitHub Pages, works offline after load (except voice recognition, which needs Chrome + internet — typed prompt is always the fallback).
+Tech: plain HTML/CSS/JS, Canvas for the 2D map, isometric Canvas for the 3D city view (no CDN), Web Speech API for voice in/out, Web Audio for alert sounds. No backend, no API keys, works on GitHub Pages, works offline after load (except voice recognition, which needs Chrome + internet — typed prompt is always the fallback).
 
 ---
 
