@@ -20,6 +20,41 @@ backend, no build step, no API keys, no external dependencies — it works
 offline and on GitHub Pages. (Voice *recognition* is the only feature that
 needs Chrome + microphone + internet; typed commands do everything voice does.)
 
+## Problem → previous systems → how this overcomes them
+Manual/nearest-drone dispatch ignores sensor match, battery reserve and
+priority decay; static pre-planned routes break when conditions change; and
+our previous team version, despite a strong 2D planner brain, had a separate
+hardcoded 3D scene disconnected from the planner, a fixed fleet of 5,
+form-only task entry, no voice/audio, failure only as a Monte Carlo
+probability, and no battery-after-completion report. RescueFleet Dynamic
+overcomes each: one shared live state for map/video/scores, user-commanded
+fleet (3–12), voice + prompt + click input with spoken feedback, live
+mid-mission failure reassignment with explanations, battery as a hard
+constraint with a completion report, and before→after proof for every judge
+change. Full analysis: [docs/PROBLEM-AND-PREVIOUS-SYSTEMS.md](docs/PROBLEM-AND-PREVIOUS-SYSTEMS.md).
+
+## Is a backend required?
+**No.** This is a fully virtual simulator; the whole optimisation runs in
+the browser in ~200 ms, deploys as a static GitHub Pages site, and works
+offline after load (voice recognition excepted). A backend becomes
+necessary only for real drone telemetry, multi-operator sharing,
+persistence, real video, or city-scale optimisation — the future stack
+(Node/FastAPI + WebSockets + MQTT + Postgres) and migration path are in
+[docs/ARCHITECTURE-AND-BACKEND.md](docs/ARCHITECTURE-AND-BACKEND.md).
+
+## Repository structure
+```
+index.html        the entire app (inline CSS/JS, zero dependencies)
+README.md         this file
+REQUIREMENTS.md   functional/non-functional requirements + PS3 traceability
+docs/
+  PROBLEM-AND-PREVIOUS-SYSTEMS.md  problem, prior approaches, how we overcome them
+  HOW-IT-WORKS.md                  step-by-step inputs, pipeline, failure flow
+  ARCHITECTURE-AND-BACKEND.md      architecture + backend decision/future stack
+  FEATURE-PLAN.md                  full feature plan
+  DEMO-AND-JUDGE-QA.md             3-minute demo script + judge Q&A
+```
+
 ## Run it
 
 - **Live:** open the GitHub Pages URL for this repo (see Deploy below).

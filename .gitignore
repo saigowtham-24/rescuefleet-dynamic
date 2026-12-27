@@ -1,0 +1,11 @@
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Local test artefacts (app itself has zero dependencies)
+__pycache__/
+node_modules/
+*.log
